@@ -1,5 +1,6 @@
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 import { Plus_Jakarta_Sans, JetBrains_Mono } from 'next/font/google';
+import { PWARuntime } from '@/components/PWARuntime';
 import './globals.css';
 
 const plusJakarta = Plus_Jakarta_Sans({
@@ -16,21 +17,44 @@ const jetbrainsMono = JetBrains_Mono({
   display: 'swap',
 });
 
+export const viewport: Viewport = {
+  themeColor: '#161920',
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export const metadata: Metadata = {
   title: 'Forma Sculpt — 3D Sculpting, Masking, Clipping & OBJ/STL Studio',
   description:
-    'Online 3D sculpting software with real-time brushes, masking, plane clipping, texture painting, and native OBJ and STL import/export.',
+    'Online 3D sculpting software with real-time brushes, masking, plane clipping, texture painting, polygon optimization, and native OBJ, STL, GLB, and Blender import/export.',
+  manifest: '/manifest.webmanifest',
+  appleWebApp: {
+    capable: true,
+    statusBarStyle: 'black-translucent',
+    title: 'FormaSculpt',
+  },
+  icons: {
+    icon: [
+      { url: '/icon.svg', type: 'image/svg+xml' },
+      { url: '/favicon-32x32.png', sizes: '32x32', type: 'image/png' },
+      { url: '/favicon.ico', sizes: 'any' },
+    ],
+    apple: [
+      { url: '/apple-touch-icon.png', sizes: '180x180', type: 'image/png' },
+    ],
+  },
   openGraph: {
     title: 'Forma Sculpt — 3D Sculpting Studio',
     description:
-      'Sculpt, mask, clip, paint textures, and export high-resolution OBJ and STL meshes directly in your browser.',
+      'Sculpt, mask, clip, paint textures, optimize polygons, and export OBJ, STL, GLB, and Blender meshes directly in your browser.',
     type: 'website',
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Forma Sculpt — 3D Sculpting Studio',
     description:
-      'Sculpt, mask, clip, paint textures, and export high-resolution OBJ and STL meshes directly in your browser.',
+      'Sculpt, mask, clip, paint textures, optimize polygons, and export OBJ, STL, GLB, and Blender meshes directly in your browser.',
   },
 };
 
@@ -43,12 +67,14 @@ export default function RootLayout({
     <html
       lang="en"
       className={`${plusJakarta.variable} ${jetbrainsMono.variable}`}
+      suppressHydrationWarning
     >
       <body
         className="font-sans antialiased bg-[#16181d] text-[#f1f3f5] overflow-hidden select-none"
         suppressHydrationWarning
       >
         {children}
+        <PWARuntime />
       </body>
     </html>
   );

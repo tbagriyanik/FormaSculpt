@@ -394,6 +394,10 @@ export function buildPrimitive(type: PrimitiveType): SculptMeshData {
       name = 'Sculpt Block';
       break;
     }
+    case 'flatCube':
+      raw = new THREE.BoxGeometry(1.4, 1.4, 1.4, 34, 34, 34);
+      name = 'Plain Cube';
+      break;
     case 'torus':
       raw = new THREE.TorusGeometry(0.68, 0.28, 48, 96);
       name = 'Clay Torus';

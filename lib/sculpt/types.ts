@@ -12,7 +12,7 @@ export type SculptBrushId =
 
 export type MaskToolId = 'maskBrush' | 'unmaskBrush' | 'boxMask';
 
-export type ClipToolId = 'clipLine' | 'clipBox' | 'clipPlane';
+export type ClipToolId = 'clipLine' | 'clipSpline' | 'clipBox' | 'clipPlane';
 
 export type FalloffType = 'smooth' | 'sharp' | 'sphere' | 'flat';
 
@@ -20,6 +20,7 @@ export type PrimitiveType =
   | 'bust'
   | 'sphere'
   | 'cube'
+  | 'flatCube'
   | 'torus'
   | 'cylinder'
   | 'icosahedron';

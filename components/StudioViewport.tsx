@@ -28,6 +28,7 @@ import {
   applyPaintStroke,
   applyPlaneClip,
   applySculptStroke,
+  applySplineClip,
   beginGrabStroke,
   blurMask,
   clearMask,
@@ -109,6 +110,7 @@ interface StudioViewportProps {
   lighting: LightingPresetId;
   showWireframe: boolean;
   showGrid: boolean;
+  ortho?: boolean;
   onStatsChange: (stats: MeshStats) => void;
   onHistoryChange: (history: HistoryState) => void;
   onNotify: (message: string, kind?: 'info' | 'error') => void;
@@ -116,11 +118,12 @@ interface StudioViewportProps {
 }
 
 interface OverlayDrag {
-  kind: 'boxMask' | 'clipLine' | 'clipBox';
+  kind: 'boxMask' | 'clipLine' | 'clipSpline' | 'clipBox';
   startX: number;
   startY: number;
   curX: number;
   curY: number;
+  points?: { x: number; y: number }[];
 }
 
 const MAX_HISTORY = 24;
@@ -194,7 +197,9 @@ export const StudioViewport = forwardRef<
   const stateRef = useRef<{
     renderer: THREE.WebGLRenderer;
     scene: THREE.Scene;
-    camera: THREE.PerspectiveCamera;
+    camera: THREE.Camera;
+    perspCamera: THREE.PerspectiveCamera;
+    orthoCamera: THREE.OrthographicCamera;
     controls: OrbitControls;
     raycaster: THREE.Raycaster;
     sculptMesh: THREE.Mesh;
@@ -496,20 +501,25 @@ export const StudioViewport = forwardRef<
     applyClipPlaneNow() {
       const s = stateRef.current;
       if (!s) return 0;
-      const snap = snapshotMesh(s.meshData, false);
+      const snap = snapshotMesh(s.meshData, true);
       const { axis, offset, invert } = propsRef.current.clipPlane;
-      const affected = applyPlaneClip(s.meshData, axis, offset, invert);
-      if (affected > 0) {
+      const res = applyPlaneClip(
+        s.meshData,
+        axis,
+        offset,
+        invert,
+        propsRef.current.brush.symmetry
+      );
+      if (res) {
         pushUndoSnapshot(snap);
-        emitStats();
-        s.requestRender();
+        applyMeshDataToScene(res.meshData, true);
         propsRef.current.onNotify(
-          `Clipped ${affected.toLocaleString()} vertices to ${axis.toUpperCase()} plane`
+          `Sliced off ${res.removedTriangles.toLocaleString()} tris along ${axis.toUpperCase()} plane`
         );
-      } else {
-        propsRef.current.onNotify('No unmasked vertices intersect the clip side.');
+        return res.removedTriangles;
       }
-      return affected;
+      propsRef.current.onNotify('No unmasked geometry intersects the clip side.');
+      return 0;
     },
     fillPaintColor(hex: string) {
       const s = stateRef.current;
@@ -700,7 +710,7 @@ export const StudioViewport = forwardRef<
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(width, height);
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     renderer.setClearColor(0x16181d, 1);
 
     container.appendChild(renderer.domElement);
@@ -724,11 +734,30 @@ export const StudioViewport = forwardRef<
     scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
     pmremGenerator.dispose();
 
-    const camera = new THREE.PerspectiveCamera(38, width / height, 0.05, 80);
-    camera.position.set(2.55, 1.85, 3.25);
+    const aspect = width / Math.max(1, height);
+    const perspCamera = new THREE.PerspectiveCamera(38, aspect, 0.05, 80);
+    perspCamera.position.set(2.55, 1.85, 3.25);
 
-    const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1.02, 0);
+    const initTarget = new THREE.Vector3(0, 1.02, 0);
+    const initDist = perspCamera.position.distanceTo(initTarget);
+    const initHalfH = initDist * Math.tan(THREE.MathUtils.degToRad(perspCamera.fov * 0.5));
+    const orthoCamera = new THREE.OrthographicCamera(
+      -initHalfH * aspect,
+      initHalfH * aspect,
+      initHalfH,
+      -initHalfH,
+      0.05,
+      80
+    );
+    orthoCamera.position.copy(perspCamera.position);
+    orthoCamera.lookAt(initTarget);
+
+    const initialCamera: THREE.Camera = propsRef.current.ortho ? orthoCamera : perspCamera;
+
+    const controls = new OrbitControls(initialCamera, renderer.domElement);
+    controls.target.copy(initTarget);
+    controls.minZoom = 0.35;
+    controls.maxZoom = 4.5;
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.minDistance = 1.25;
@@ -908,7 +937,7 @@ export const StudioViewport = forwardRef<
     scene.add(cursorGroup);
 
     if (!isSoftwareGl) {
-      renderer.compile(scene, camera);
+      renderer.compile(scene, initialCamera);
     }
 
     // Coalesced on-demand renderer with software-WebGL afterDraw fence pacing
@@ -944,23 +973,24 @@ export const StudioViewport = forwardRef<
         const dt = Math.min(0.05, Math.max(0.001, (now - state.lastTime) / 1000));
         state.lastTime = now;
 
+        const activeCam = state.camera;
         let needsFollowup = false;
         if (state.camAnimating) {
           const lambda = 9;
-          camera.position.x = THREE.MathUtils.damp(
-            camera.position.x,
+          activeCam.position.x = THREE.MathUtils.damp(
+            activeCam.position.x,
             _camGoalPos.x,
             lambda,
             dt
           );
-          camera.position.y = THREE.MathUtils.damp(
-            camera.position.y,
+          activeCam.position.y = THREE.MathUtils.damp(
+            activeCam.position.y,
             _camGoalPos.y,
             lambda,
             dt
           );
-          camera.position.z = THREE.MathUtils.damp(
-            camera.position.z,
+          activeCam.position.z = THREE.MathUtils.damp(
+            activeCam.position.z,
             _camGoalPos.z,
             lambda,
             dt
@@ -984,10 +1014,10 @@ export const StudioViewport = forwardRef<
             dt
           );
           if (
-            camera.position.distanceTo(_camGoalPos) < 0.01 &&
+            activeCam.position.distanceTo(_camGoalPos) < 0.01 &&
             controls.target.distanceTo(_camGoalTarget) < 0.01
           ) {
-            camera.position.copy(_camGoalPos);
+            activeCam.position.copy(_camGoalPos);
             controls.target.copy(_camGoalTarget);
             state.camAnimating = false;
           } else {
@@ -1000,7 +1030,7 @@ export const StudioViewport = forwardRef<
           needsFollowup = true;
         }
 
-        renderer.render(scene, camera);
+        renderer.render(scene, activeCam);
 
         const done = () => {
           state.renderBusy = false;
@@ -1014,7 +1044,9 @@ export const StudioViewport = forwardRef<
     const state = {
       renderer,
       scene,
-      camera,
+      camera: initialCamera,
+      perspCamera,
+      orthoCamera,
       controls,
       raycaster: new THREE.Raycaster(),
       sculptMesh,
@@ -1055,13 +1087,91 @@ export const StudioViewport = forwardRef<
 
     stateRef.current = state;
 
+    // Shift-hold orbit snap (snaps smoothly to nearest 45° azimuth / Top-3/4-Horizon view)
+    const _snapSph = new THREE.Spherical();
+    const _snapOffset = new THREE.Vector3();
+    const PHI_SNAPS = [0.04, Math.PI * 0.25, Math.PI * 0.5];
+    const AZ_STEP = Math.PI * 0.25;
+    let isOrbiting = false;
+    let shiftHeld = false;
+    let snapActive = false;
+    let snapRadius = 4;
+    let snapRawTheta = 0;
+    let snapRawPhi = Math.PI * 0.35;
+    let lastPtrX = 0;
+    let lastPtrY = 0;
+
+    const applySnappedOrbit = () => {
+      const snappedTheta = Math.round(snapRawTheta / AZ_STEP) * AZ_STEP;
+      let snappedPhi = PHI_SNAPS[0];
+      let bestDiff = Infinity;
+      for (const p of PHI_SNAPS) {
+        const diff = Math.abs(snapRawPhi - p);
+        if (diff < bestDiff) {
+          bestDiff = diff;
+          snappedPhi = p;
+        }
+      }
+      _snapSph.set(snapRadius, snappedPhi, snappedTheta);
+      state.camera.position.setFromSpherical(_snapSph).add(controls.target);
+      state.camera.lookAt(controls.target);
+      requestRender();
+    };
+
+    const enterShiftSnap = () => {
+      if (snapActive || state.activeStroke || state.overlayStart) return;
+      _snapOffset.subVectors(state.camera.position, controls.target);
+      _snapSph.setFromVector3(_snapOffset);
+      snapRadius = Math.max(0.5, _snapSph.radius);
+      snapRawTheta = _snapSph.theta;
+      snapRawPhi = _snapSph.phi;
+      snapActive = true;
+      controls.enabled = false;
+      applySnappedOrbit();
+    };
+
+    const exitShiftSnap = () => {
+      if (!snapActive) return;
+      snapActive = false;
+      controls.enabled = true;
+      controls.update();
+      requestRender();
+    };
+
+    const onKeyDownShift = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') {
+        shiftHeld = true;
+        if (isOrbiting) enterShiftSnap();
+      }
+    };
+    const onKeyUpShift = (e: KeyboardEvent) => {
+      if (e.key === 'Shift') {
+        shiftHeld = false;
+        exitShiftSnap();
+      }
+    };
+    const onWindowBlur = () => {
+      shiftHeld = false;
+      isOrbiting = false;
+      exitShiftSnap();
+    };
+
     const onControlStart = () => {
       state.camAnimating = false;
+      isOrbiting = true;
+      if (shiftHeld && !state.activeStroke && !state.overlayStart) {
+        enterShiftSnap();
+      }
+    };
+    const onControlEnd = () => {
+      isOrbiting = false;
+      exitShiftSnap();
     };
     const onControlChange = () => {
       requestRender();
     };
     controls.addEventListener('start', onControlStart);
+    controls.addEventListener('end', onControlEnd);
     controls.addEventListener('change', onControlChange);
 
     // Update contact shadow size for initial bust
@@ -1084,7 +1194,7 @@ export const StudioViewport = forwardRef<
     };
 
     const hitSculpt = () => {
-      state.raycaster.setFromCamera(_mouse, camera);
+      state.raycaster.setFromCamera(_mouse, state.camera);
       const hits = state.raycaster.intersectObject(state.sculptMesh, false);
       if (hits.length === 0) return null;
       return hits[0];
@@ -1220,7 +1330,14 @@ export const StudioViewport = forwardRef<
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (e.button !== 0) return; // Right/Middle always orbit/pan
+      lastPtrX = e.clientX;
+      lastPtrY = e.clientY;
+      shiftHeld = e.shiftKey;
+      if (e.button !== 0) {
+        isOrbiting = true;
+        if (e.shiftKey) enterShiftSnap();
+        return; // Right/Middle always orbit/pan
+      }
       const rect = updateNdc(e);
       const p = propsRef.current;
 
@@ -1241,15 +1358,20 @@ export const StudioViewport = forwardRef<
 
       if (
         p.mode === 'clip' &&
-        (p.clipTool === 'clipLine' || p.clipTool === 'clipBox')
+        (p.clipTool === 'clipLine' ||
+          p.clipTool === 'clipSpline' ||
+          p.clipTool === 'clipBox')
       ) {
         controls.enabled = false;
+        const sx = e.clientX - rect.left;
+        const sy = e.clientY - rect.top;
         const drag: OverlayDrag = {
           kind: p.clipTool,
-          startX: e.clientX - rect.left,
-          startY: e.clientY - rect.top,
-          curX: e.clientX - rect.left,
-          curY: e.clientY - rect.top,
+          startX: sx,
+          startY: sy,
+          curX: sx,
+          curY: sy,
+          points: p.clipTool === 'clipSpline' ? [{ x: sx, y: sy }] : undefined,
         };
         state.overlayStart = drag;
         setOverlayDrag(drag);
@@ -1284,7 +1406,7 @@ export const StudioViewport = forwardRef<
         );
         state.grabStartPoint.copy(hit.point);
         const camDir = new THREE.Vector3();
-        camera.getWorldDirection(camDir);
+        state.camera.getWorldDirection(camDir);
         _grabPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hit.point);
       } else {
         applyStrokeAtHit(hit, e.shiftKey, e.altKey);
@@ -1294,13 +1416,45 @@ export const StudioViewport = forwardRef<
     };
 
     const onPointerMove = (e: PointerEvent) => {
+      const dxPtr = e.clientX - lastPtrX;
+      const dyPtr = e.clientY - lastPtrY;
+      lastPtrX = e.clientX;
+      lastPtrY = e.clientY;
+      shiftHeld = e.shiftKey;
+
+      if (snapActive) {
+        snapRawTheta -= dxPtr * 0.008;
+        snapRawPhi = THREE.MathUtils.clamp(
+          snapRawPhi - dyPtr * 0.008,
+          0.04,
+          controls.maxPolarAngle
+        );
+        applySnappedOrbit();
+        return;
+      }
+
+      if (isOrbiting && e.shiftKey && !state.activeStroke && !state.overlayStart) {
+        enterShiftSnap();
+        return;
+      }
+
       const rect = updateNdc(e);
 
       if (state.overlayStart) {
+        const cx = e.clientX - rect.left;
+        const cy = e.clientY - rect.top;
+        let nextPoints = state.overlayStart.points;
+        if (state.overlayStart.kind === 'clipSpline' && nextPoints) {
+          const last = nextPoints[nextPoints.length - 1];
+          if (Math.hypot(cx - last.x, cy - last.y) >= 4) {
+            nextPoints = [...nextPoints, { x: cx, y: cy }];
+          }
+        }
         const updated: OverlayDrag = {
           ...state.overlayStart,
-          curX: e.clientX - rect.left,
-          curY: e.clientY - rect.top,
+          curX: cx,
+          curY: cy,
+          points: nextPoints,
         };
         state.overlayStart = updated;
         setOverlayDrag(updated);
@@ -1309,7 +1463,7 @@ export const StudioViewport = forwardRef<
 
       if (state.activeStroke) {
         if (state.grabCaches) {
-          state.raycaster.setFromCamera(_mouse, camera);
+          state.raycaster.setFromCamera(_mouse, state.camera);
           if (state.raycaster.ray.intersectPlane(_grabPlane, _grabCur)) {
             _grabDelta.subVectors(_grabCur, state.grabStartPoint);
             state.grabStartPoint.copy(_grabCur);
@@ -1345,6 +1499,10 @@ export const StudioViewport = forwardRef<
     };
 
     const onPointerUp = (e: PointerEvent) => {
+      if (isOrbiting || snapActive) {
+        isOrbiting = false;
+        exitShiftSnap();
+      }
       const rect = renderer.domElement.getBoundingClientRect();
 
       if (state.overlayStart) {
@@ -1362,12 +1520,13 @@ export const StudioViewport = forwardRef<
         if (dragDist < 8) return;
 
         state.sculptMesh.updateWorldMatrix(true, false);
-        const snap = snapshotMesh(state.meshData, false);
+        const isClipOp = drag.kind !== 'boxMask';
+        const snap = snapshotMesh(state.meshData, isClipOp);
 
         if (drag.kind === 'boxMask') {
           const changed = applyBoxMask(
             state.meshData,
-            camera,
+            state.camera,
             state.sculptMesh.matrixWorld,
             Math.min(sx, ex),
             Math.max(sx, ex),
@@ -1385,34 +1544,65 @@ export const StudioViewport = forwardRef<
             );
           }
         } else if (drag.kind === 'clipLine') {
-          const count = applyLineClip(
+          const invert = e.altKey || propsRef.current.clipPlane.invert;
+          const res = applyLineClip(
             state.meshData,
-            camera,
+            state.camera,
             state.sculptMesh.matrixWorld,
             { x: sx, y: sy },
-            { x: ex, y: ey }
+            { x: ex, y: ey },
+            invert,
+            propsRef.current.brush.symmetry
           );
-          if (count > 0) {
+          if (res) {
             pushUndoSnapshot(snap);
-            emitStats();
-            requestRender();
-            propsRef.current.onNotify(`Clipped ${count.toLocaleString()} vertices`);
+            applyMeshDataToScene(res.meshData, true);
+            propsRef.current.onNotify(
+              `Sliced off ${res.removedTriangles.toLocaleString()} tris`
+            );
+          }
+        } else if (drag.kind === 'clipSpline') {
+          const invert = e.altKey || propsRef.current.clipPlane.invert;
+          const rawPts = drag.points && drag.points.length >= 2 ? drag.points : [
+            { x: drag.startX, y: drag.startY },
+            { x: drag.curX, y: drag.curY },
+          ];
+          const ndcPts = rawPts.map((pt) => ({
+            x: (pt.x / rect.width) * 2 - 1,
+            y: -(pt.y / rect.height) * 2 + 1,
+          }));
+          const res = applySplineClip(
+            state.meshData,
+            state.camera,
+            state.sculptMesh.matrixWorld,
+            ndcPts,
+            invert,
+            propsRef.current.brush.symmetry
+          );
+          if (res) {
+            pushUndoSnapshot(snap);
+            applyMeshDataToScene(res.meshData, true);
+            propsRef.current.onNotify(
+              `Spline-sliced off ${res.removedTriangles.toLocaleString()} tris`
+            );
           }
         } else if (drag.kind === 'clipBox') {
-          const count = applyBoxClip(
+          const res = applyBoxClip(
             state.meshData,
-            camera,
+            state.camera,
             state.sculptMesh.matrixWorld,
             Math.min(sx, ex),
             Math.max(sx, ex),
             Math.min(sy, ey),
-            Math.max(sy, ey)
+            Math.max(sy, ey),
+            propsRef.current.brush.symmetry
           );
-          if (count > 0) {
+          if (res) {
             pushUndoSnapshot(snap);
-            emitStats();
-            requestRender();
-            propsRef.current.onNotify(`Trimmed ${count.toLocaleString()} vertices`);
+            applyMeshDataToScene(res.meshData, true);
+            propsRef.current.onNotify(
+              `Cut out ${res.removedTriangles.toLocaleString()} tris`
+            );
           }
         }
         return;
@@ -1439,8 +1629,13 @@ export const StudioViewport = forwardRef<
     const onResize = () => {
       const w = container.clientWidth || window.innerWidth;
       const h = container.clientHeight || window.innerHeight;
-      camera.aspect = w / h;
-      camera.updateProjectionMatrix();
+      const asp = w / Math.max(1, h);
+      perspCamera.aspect = asp;
+      perspCamera.updateProjectionMatrix();
+      const halfH = orthoCamera.top;
+      orthoCamera.left = -halfH * asp;
+      orthoCamera.right = halfH * asp;
+      orthoCamera.updateProjectionMatrix();
       renderer.setSize(w, h);
       requestRender();
     };
@@ -1448,6 +1643,9 @@ export const StudioViewport = forwardRef<
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     window.addEventListener('pointermove', onPointerMove);
     window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('keydown', onKeyDownShift);
+    window.addEventListener('keyup', onKeyUpShift);
+    window.addEventListener('blur', onWindowBlur);
     renderer.domElement.addEventListener('pointerleave', onPointerLeave);
     window.addEventListener('resize', onResize);
 
@@ -1455,11 +1653,15 @@ export const StudioViewport = forwardRef<
       cancelAnimationFrame(state.frameId);
       clearTimeout(state.frameId);
       controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('end', onControlEnd);
       controls.removeEventListener('change', onControlChange);
       controls.dispose();
       renderer.domElement.removeEventListener('pointerdown', onPointerDown);
       window.removeEventListener('pointermove', onPointerMove);
       window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('keydown', onKeyDownShift);
+      window.removeEventListener('keyup', onKeyUpShift);
+      window.removeEventListener('blur', onWindowBlur);
       renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
       window.removeEventListener('resize', onResize);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
@@ -1481,6 +1683,53 @@ export const StudioViewport = forwardRef<
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Switch between Perspective (3D) and Orthographic projection while matching framing
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    const target = s.controls.target;
+    const container = mountRef.current;
+    const w = container?.clientWidth || window.innerWidth;
+    const h = container?.clientHeight || window.innerHeight;
+    const aspect = w / Math.max(1, h);
+    const halfFovRad = THREE.MathUtils.degToRad(s.perspCamera.fov * 0.5);
+
+    if (props.ortho && s.camera !== s.orthoCamera) {
+      const dist = Math.max(0.5, s.perspCamera.position.distanceTo(target));
+      const halfH = dist * Math.tan(halfFovRad);
+      s.orthoCamera.position.copy(s.perspCamera.position);
+      s.orthoCamera.left = -halfH * aspect;
+      s.orthoCamera.right = halfH * aspect;
+      s.orthoCamera.top = halfH;
+      s.orthoCamera.bottom = -halfH;
+      s.orthoCamera.zoom = 1;
+      s.orthoCamera.lookAt(target);
+      s.orthoCamera.updateProjectionMatrix();
+      s.camera = s.orthoCamera;
+      s.controls.object = s.orthoCamera;
+      s.controls.update();
+      s.requestRender();
+    } else if (!props.ortho && s.camera !== s.perspCamera) {
+      const halfH = s.orthoCamera.top / Math.max(0.05, s.orthoCamera.zoom);
+      const newDist = THREE.MathUtils.clamp(
+        halfH / Math.tan(halfFovRad),
+        s.controls.minDistance,
+        s.controls.maxDistance
+      );
+      const dir = new THREE.Vector3().subVectors(s.orthoCamera.position, target);
+      if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+      dir.normalize();
+      s.perspCamera.position.copy(target).addScaledVector(dir, newDist);
+      s.perspCamera.aspect = aspect;
+      s.perspCamera.lookAt(target);
+      s.perspCamera.updateProjectionMatrix();
+      s.camera = s.perspCamera;
+      s.controls.object = s.perspCamera;
+      s.controls.update();
+      s.requestRender();
+    }
+  }, [props.ortho]);
 
   // Sync material preset & bump pattern & texture scale
   useEffect(() => {
@@ -1635,14 +1884,12 @@ export const StudioViewport = forwardRef<
       const dx = overlayDrag.curX - overlayDrag.startX;
       const dy = overlayDrag.curY - overlayDrag.startY;
       const len = Math.hypot(dx, dy) || 1;
-      const nx = -dy / len;
-      const ny = dx / len;
-      // Compute midpoint and subtle perpendicular arrow indicating clipped side
+      const sign = props.clipPlane.invert ? -1 : 1;
+      // Screen Y is down while NDC Y is up, so clipped normal maps to (+dy, -dx) * sign
+      const sx = (dy / len) * sign;
+      const sy = (-dx / len) * sign;
       const mx = (overlayDrag.startX + overlayDrag.curX) * 0.5;
       const my = (overlayDrag.startY + overlayDrag.curY) * 0.5;
-      // Note: screen Y is down while NDC Y is up, so clipped half-space flips sign
-      const sx = nx;
-      const sy = -ny;
       const arrowX = mx + sx * 28;
       const arrowY = my + sy * 28;
 
@@ -1678,6 +1925,88 @@ export const StudioViewport = forwardRef<
             r={3.5}
             fill="#ffffff"
           />
+        </svg>
+      );
+    }
+
+    if (overlayDrag.kind === 'clipSpline') {
+      const pts = overlayDrag.points || [
+        { x: overlayDrag.startX, y: overlayDrag.startY },
+        { x: overlayDrag.curX, y: overlayDrag.curY },
+      ];
+      let d = '';
+      if (pts.length > 0) {
+        d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+        if (pts.length === 2) {
+          d += ` L ${pts[1].x.toFixed(1)} ${pts[1].y.toFixed(1)}`;
+        } else {
+          for (let i = 1; i < pts.length - 1; i++) {
+            const mx = (pts[i].x + pts[i + 1].x) * 0.5;
+            const my = (pts[i].y + pts[i + 1].y) * 0.5;
+            d += ` Q ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+          }
+          const last = pts[pts.length - 1];
+          d += ` L ${last.x.toFixed(1)} ${last.y.toFixed(1)}`;
+        }
+      }
+
+      const sign = props.clipPlane.invert ? -1 : 1;
+      const arrows: { x1: number; y1: number; x2: number; y2: number }[] = [];
+      if (pts.length >= 2) {
+        const indices =
+          pts.length >= 8
+            ? [
+                Math.floor(pts.length * 0.25),
+                Math.floor(pts.length * 0.5),
+                Math.floor(pts.length * 0.75),
+              ]
+            : [Math.floor(pts.length * 0.5)];
+        for (const idx of indices) {
+          const prev = pts[Math.max(0, idx - 1)];
+          const next = pts[Math.min(pts.length - 1, idx + 1)];
+          const dx = next.x - prev.x;
+          const dy = next.y - prev.y;
+          const len = Math.hypot(dx, dy) || 1;
+          const sx = (dy / len) * sign;
+          const sy = (-dx / len) * sign;
+          const px = pts[idx].x;
+          const py = pts[idx].y;
+          arrows.push({ x1: px, y1: py, x2: px + sx * 22, y2: py + sy * 22 });
+        }
+      }
+      const endPt = pts[pts.length - 1] || { x: overlayDrag.curX, y: overlayDrag.curY };
+
+      return (
+        <svg className="pointer-events-none fixed inset-0 w-full h-full z-20">
+          <path
+            d={d}
+            fill="none"
+            stroke="#e06c4d"
+            strokeWidth={2}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            strokeDasharray="6 4"
+          />
+          {arrows.map((a, i) => (
+            <g key={i}>
+              <line
+                x1={a.x1}
+                y1={a.y1}
+                x2={a.x2}
+                y2={a.y2}
+                stroke="#e06c4d"
+                strokeWidth={2}
+              />
+              <circle cx={a.x2} cy={a.y2} r={3} fill="#e06c4d" />
+            </g>
+          ))}
+          <circle
+            cx={overlayDrag.startX}
+            cy={overlayDrag.startY}
+            r={3.5}
+            fill="#ffffff"
+          />
+          <circle cx={endPt.x} cy={endPt.y} r={3.5} fill="#ffffff" />
         </svg>
       );
     }

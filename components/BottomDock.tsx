@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownToLine,
   Box,
@@ -15,6 +15,7 @@ import {
   EyeOff,
   FlipHorizontal,
   FoldVertical,
+  GripHorizontal,
   Hand,
   ImagePlus,
   Layers,
@@ -24,6 +25,7 @@ import {
   RotateCcw,
   Scissors,
   SlidersHorizontal,
+  Spline,
   SquareDashed,
   Sun,
   Trash2,
@@ -144,6 +146,111 @@ export function BottomDock({
   onLightingChange,
 }: BottomDockProps) {
   const texInputRef = useRef<HTMLInputElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  const tabHandleRef = useRef<HTMLDivElement>(null);
+  const dragStateRef = useRef<{
+    pointerId: number;
+    startX: number;
+    startY: number;
+    originX: number;
+    originY: number;
+    moved: boolean;
+  } | null>(null);
+  const suppressClickRef = useRef(false);
+
+  const [offset, setOffset] = useState<{ x: number; y: number }>({ x: 0, y: 0 });
+  const [isDragging, setIsDragging] = useState(false);
+  const hasMoved = Math.abs(offset.x) > 1 || Math.abs(offset.y) > 1;
+
+  const clampOffset = useCallback((x: number, y: number) => {
+    const tabEl = tabHandleRef.current;
+    const dockEl = dockRef.current;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const tabW = tabEl ? tabEl.offsetWidth : 160;
+    const tabH = tabEl ? tabEl.offsetHeight : 32;
+    const dockH = dockEl && !collapsed ? dockEl.offsetHeight : tabH;
+    // Default anchor: bottom 16px, centered horizontally
+    const maxX = Math.max(0, vw * 0.5 - tabW * 0.5 - 8);
+    const minY = Math.min(0, -(vh - 16 - dockH - 58));
+    const maxY = Math.max(0, 16 - 4);
+    return {
+      x: Math.max(-maxX, Math.min(maxX, Math.round(x))),
+      y: Math.max(minY, Math.min(maxY, Math.round(y))),
+    };
+  }, [collapsed]);
+
+  useEffect(() => {
+    const onResize = () => {
+      setOffset((prev) => {
+        if (prev.x === 0 && prev.y === 0) return prev;
+        return clampOffset(prev.x, prev.y);
+      });
+    };
+    window.addEventListener('resize', onResize);
+    return () => window.removeEventListener('resize', onResize);
+  }, [clampOffset]);
+
+  const handleHeaderPointerDown = (e: React.PointerEvent<HTMLDivElement>) => {
+    if (e.button !== 0 && e.pointerType === 'mouse') return;
+    if ((e.target as HTMLElement).closest('[data-dock-reset]')) return;
+
+    dragStateRef.current = {
+      pointerId: e.pointerId,
+      startX: e.clientX,
+      startY: e.clientY,
+      originX: offset.x,
+      originY: offset.y,
+      moved: false,
+    };
+    suppressClickRef.current = false;
+
+    const onMove = (ev: PointerEvent) => {
+      const d = dragStateRef.current;
+      if (!d || d.pointerId !== ev.pointerId) return;
+      const dx = ev.clientX - d.startX;
+      const dy = ev.clientY - d.startY;
+      if (!d.moved && Math.hypot(dx, dy) >= 5) {
+        d.moved = true;
+        suppressClickRef.current = true;
+        setIsDragging(true);
+      }
+      if (d.moved) {
+        setOffset(clampOffset(d.originX + dx, d.originY + dy));
+      }
+    };
+
+    const onUp = (ev: PointerEvent) => {
+      const d = dragStateRef.current;
+      if (!d || d.pointerId !== ev.pointerId) return;
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      window.removeEventListener('pointercancel', onUp);
+      dragStateRef.current = null;
+      if (d.moved) {
+        setIsDragging(false);
+        window.setTimeout(() => {
+          suppressClickRef.current = false;
+        }, 0);
+      }
+    };
+
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+    window.addEventListener('pointercancel', onUp);
+  };
+
+  const handleToggleClick = () => {
+    if (suppressClickRef.current) {
+      suppressClickRef.current = false;
+      return;
+    }
+    onToggleCollapse();
+  };
+
+  const resetPosition = () => {
+    setOffset({ x: 0, y: 0 });
+  };
 
   const toggleSym = (axis: 'x' | 'y' | 'z') => {
     onBrushChange({
@@ -161,31 +268,50 @@ export function BottomDock({
         : 'Paint mask to protect vertices · Alt drag to erase';
     }
     if (mode === 'clip') {
-      if (clipTool === 'clipLine') return 'Drag a cut line across the model to slice and flatten';
+      if (clipTool === 'clipLine') return 'Drag a straight line to flat-slice · Alt flips side';
+      if (clipTool === 'clipSpline') return 'Draw a smooth spline curve to slice · Alt flips side';
       if (clipTool === 'clipBox') return 'Drag a rectangle to trim front surface depth';
       return 'Position plane and click Apply Slice to flatten mesh base';
     }
     return 'Paint color on unmasked regions · Adjust material finish & bump grain';
   };
 
+  const collapseShiftY = collapsed && !hasMoved ? 'calc(100% - 34px)' : '0px';
+
   return (
     <div
-      className="fixed bottom-4 left-1/2 -translate-x-1/2 z-30 flex flex-col items-center w-[min(960px,95vw)] pointer-events-none"
+      ref={dockRef}
+      className="fixed bottom-4 left-1/2 z-30 flex flex-col items-center w-[min(960px,95vw)] pointer-events-none"
       style={{
-        transform: collapsed
-          ? 'translate(-50%, calc(100% - 34px))'
-          : 'translate(-50%, 0)',
-        transition: 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
+        transform: `translate(calc(-50% + ${offset.x}px), calc(${collapseShiftY} + ${offset.y}px))`,
+        transition: isDragging
+          ? 'none'
+          : 'transform 220ms cubic-bezier(0.16, 1, 0.3, 1)',
       }}
     >
-      {/* Collapse / Expand tab handle */}
-      <div className="flex items-center gap-3 mb-1 pointer-events-auto">
+      {/* Draggable Collapse / Expand tab header */}
+      <div
+        ref={tabHandleRef}
+        onPointerDown={handleHeaderPointerDown}
+        onDoubleClick={resetPosition}
+        title="Drag to move window · Double-click to reset position"
+        className={`flex items-center mb-1 pointer-events-auto rounded-t-md bg-[#1a1d24]/95 border border-white/[0.12] shadow-[0_6px_20px_rgba(0,0,0,0.35)] touch-none select-none ${
+          collapsed && hasMoved ? 'rounded-b-md' : 'border-b-0'
+        } ${isDragging ? 'cursor-grabbing border-[#e06c4d]/60' : 'cursor-grab'}`}
+      >
+        <span
+          aria-hidden="true"
+          className="flex items-center pl-2.5 pr-1 py-1.5 text-[#7c8390] hover:text-[#c5cad3]"
+        >
+          <GripHorizontal className="w-3.5 h-3.5" />
+        </span>
+
         <button
           type="button"
-          onClick={onToggleCollapse}
-          className="flex items-center gap-1.5 px-3 py-1 rounded-t-md bg-[#1a1d24]/95 border border-b-0 border-white/[0.1] text-[11px] font-medium text-[#c5cad3] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
+          onClick={handleToggleClick}
+          className="flex items-center gap-1.5 pr-3 pl-1 py-1 text-[11px] font-medium text-[#c5cad3] hover:text-white transition-colors cursor-pointer whitespace-nowrap"
           aria-expanded={!collapsed}
-          title="Toggle controls (H)"
+          title='Toggle controls (" or H) · Drag tab to move'
         >
           {collapsed ? (
             <>
@@ -199,10 +325,31 @@ export function BottomDock({
             </>
           )}
         </button>
+
+        {hasMoved && (
+          <button
+            type="button"
+            data-dock-reset="true"
+            onClick={resetPosition}
+            title="Reset window position"
+            aria-label="Reset controls position"
+            className="flex items-center justify-center pr-2 pl-1.5 py-1 border-l border-white/[0.08] text-[#8d94a0] hover:text-white cursor-pointer"
+          >
+            <RotateCcw className="w-3 h-3" />
+          </button>
+        )}
       </div>
 
       {/* Main Dock Surface — solid translucent rgba (no backdrop-blur over WebGL) */}
-      <div className="w-full pointer-events-auto rounded-xl bg-[#181b21]/95 border border-white/[0.1] shadow-[0_14px_40px_rgba(0,0,0,0.48)] px-4 py-3">
+      <div
+        className={`w-full rounded-xl bg-[#181b21]/95 border border-white/[0.1] shadow-[0_14px_40px_rgba(0,0,0,0.48)] px-4 py-3 ${
+          collapsed && hasMoved
+            ? 'hidden pointer-events-none'
+            : collapsed
+              ? 'pointer-events-none'
+              : 'pointer-events-auto'
+        }`}
+      >
         {/* === SCULPT MODE === */}
         {mode === 'sculpt' && (
           <div className="flex flex-col gap-2.5">
@@ -492,7 +639,8 @@ export function BottomDock({
               <div className="flex items-center gap-1">
                 {(
                   [
-                    { id: 'clipLine', label: 'Clip Line', icon: Scissors },
+                    { id: 'clipLine', label: 'Flat Slice', icon: Scissors },
+                    { id: 'clipSpline', label: 'Spline Slice', icon: Spline },
                     { id: 'clipBox', label: 'Trim Box', icon: Crop },
                     { id: 'clipPlane', label: 'Slice Plane', icon: SlidersHorizontal },
                   ] as {
@@ -525,6 +673,28 @@ export function BottomDock({
               </div>
 
               <div className="flex items-center gap-2 shrink-0">
+                {/* Symmetry toggles for Slice */}
+                <div className="flex items-center gap-1 pr-2 border-r border-white/[0.08]">
+                  <FlipHorizontal className="w-3.5 h-3.5 text-[#8a909b] mr-0.5" />
+                  {(['x', 'y', 'z'] as const).map((axis) => {
+                    const on = brush.symmetry[axis];
+                    return (
+                      <button
+                        key={axis}
+                        type="button"
+                        onClick={() => toggleSym(axis)}
+                        title={`Mirror slice across ${axis.toUpperCase()} axis`}
+                        className={`w-6 h-6 rounded text-[11px] font-mono font-semibold uppercase transition-colors cursor-pointer ${
+                          on
+                            ? 'bg-white/[0.16] text-white border border-white/[0.22]'
+                            : 'text-[#7e8490] hover:text-[#d0d4dc] hover:bg-white/[0.05] border border-transparent'
+                        }`}
+                      >
+                        {axis}
+                      </button>
+                    );
+                  })}
+                </div>
                 <button
                   type="button"
                   onClick={() =>

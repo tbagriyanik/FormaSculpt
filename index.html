@@ -2,11 +2,21 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
   <title>Forma Sculpt — 3D Sculpting, Masking, Clipping &amp; OBJ/STL Studio</title>
-  <meta name="description" content="Single-file browser 3D sculpting studio with real-time brushes, masking, plane clipping, texture painting, and native OBJ/STL import and export." />
+  <meta name="description" content="Installable browser 3D sculpting studio with real-time brushes, masking, plane clipping, texture painting, polygon optimization, and native OBJ/STL/GLB/Blender import and export." />
+  <meta name="theme-color" content="#161920" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="FormaSculpt" />
+  <link rel="manifest" href="./manifest.webmanifest" />
+  <link rel="icon" type="image/svg+xml" href="./icon.svg" />
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32x32.png" />
+  <link rel="shortcut icon" href="./favicon.ico" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
   <meta property="og:title" content="Forma Sculpt — 3D Sculpting Studio" />
-  <meta property="og:description" content="Sculpt, mask, clip, paint textures, and export high-resolution OBJ and STL meshes directly in your browser." />
+  <meta property="og:description" content="Sculpt, mask, clip, paint textures, optimize polygons, and export OBJ, STL, GLB, and Blender meshes directly in your browser." />
   <meta property="og:type" content="website" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -134,6 +144,9 @@
     }
 
     .brand-btn {
+      display: flex;
+      align-items: center;
+      gap: 8px;
       background: none;
       border: none;
       color: #f3f5f7;
@@ -144,6 +157,54 @@
       flex-shrink: 0;
       cursor: pointer;
     }
+    .brand-icon {
+      width: 22px;
+      height: 22px;
+      border-radius: 6px;
+      flex-shrink: 0;
+      display: block;
+    }
+    .topbar-actions {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex-shrink: 0;
+    }
+    .install-btn {
+      display: none;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 11px;
+      border-radius: 6px;
+      border: 1px solid rgba(255,255,255,0.12);
+      background: rgba(255,255,255,0.08);
+      color: #e6e9ee;
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+    .install-btn.show { display: inline-flex; }
+    .install-btn:hover { background: rgba(255,255,255,0.14); }
+    #offline-pill {
+      display: none;
+      position: fixed;
+      left: 16px;
+      bottom: 16px;
+      z-index: 60;
+      align-items: center;
+      gap: 6px;
+      padding: 6px 12px;
+      border-radius: 6px;
+      background: #3b2914;
+      border: 1px solid rgba(224,162,77,0.4);
+      color: #ffe2b3;
+      font-size: 12px;
+      font-weight: 500;
+      box-shadow: 0 8px 24px rgba(0,0,0,0.45);
+      pointer-events: none;
+    }
+    #offline-pill.show { display: flex; }
 
     .mode-nav {
       display: flex;
@@ -391,23 +452,63 @@
       transform: translate(-50%, calc(100% - 30px));
     }
 
-    .dock-toggle {
+    .dock-shell.dragging { transition: none; }
+
+    .dock-header {
       pointer-events: auto;
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 4px 12px;
       margin-bottom: 4px;
       border-radius: 6px 6px 0 0;
-      border: 1px solid var(--border-subtle);
+      border: 1px solid rgba(255, 255, 255, 0.12);
       border-bottom: none;
       background: rgba(26, 29, 36, 0.96);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      cursor: grab;
+      user-select: none;
+      touch-action: none;
+    }
+    .dock-shell.dragging .dock-header { cursor: grabbing; border-color: rgba(224, 108, 77, 0.6); }
+    .dock-shell.collapsed.moved .dock-header { border-radius: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
+    .dock-shell.collapsed.moved .dock-panel { display: none; }
+    .dock-shell.collapsed:not(.moved) .dock-panel { pointer-events: none; }
+
+    .dock-grip {
+      display: inline-flex;
+      align-items: center;
+      padding: 5px 4px 5px 9px;
+      color: #7c8390;
+    }
+    .dock-header:hover .dock-grip { color: #c5cad3; }
+
+    .dock-toggle {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      padding: 5px 11px 5px 4px;
+      border: none;
+      background: none;
       color: #c5cad3;
       font-size: 11px;
       font-weight: 500;
       cursor: pointer;
+      white-space: nowrap;
     }
     .dock-toggle:hover { color: #fff; }
+
+    .dock-reset {
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 5px 8px 5px 6px;
+      border: none;
+      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      background: none;
+      color: #8d94a0;
+      cursor: pointer;
+    }
+    .dock-shell.moved .dock-reset { display: inline-flex; }
+    .dock-reset:hover { color: #fff; }
 
     .dock-panel {
       width: 100%;
@@ -657,7 +758,7 @@
     .opt-popover {
       display: none;
       position: fixed;
-      top: 118px;
+      top: 124px;
       left: 20px;
       width: 260px;
       padding: 14px;
@@ -665,7 +766,8 @@
       background: #1a1d24;
       border: 1px solid rgba(255,255,255,0.14);
       box-shadow: 0 20px 52px rgba(0,0,0,0.62);
-      z-index: 40;
+      z-index: 45;
+      pointer-events: auto;
       flex-direction: column;
       gap: 12px;
     }
@@ -797,6 +899,8 @@
     <div id="canvas-mount"></div>
     <svg id="drag-svg">
       <line id="clip-line" stroke="#e06c4d" stroke-width="2" stroke-dasharray="6 4" />
+      <path id="clip-spline" fill="none" stroke="#e06c4d" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" stroke-dasharray="6 4" />
+      <g id="clip-spline-arrows"></g>
       <line id="clip-arrow" stroke="#e06c4d" stroke-width="2" />
       <circle id="clip-arrow-tip" r="3.5" fill="#e06c4d" />
       <circle id="clip-p0" r="3.5" fill="#ffffff" />
@@ -813,15 +917,45 @@
 
   <!-- Top Bar -->
   <header class="topbar">
-    <button type="button" class="brand-btn" id="brand-btn">Forma Sculpt</button>
+    <button type="button" class="brand-btn" id="brand-btn">
+      <img src="./pwa-192x192.png" alt="Forma Sculpt" class="brand-icon" width="22" height="22" />
+      <span>Forma Sculpt</span>
+    </button>
     <nav class="mode-nav" aria-label="Studio modes">
-      <button type="button" class="mode-btn active" data-mode="sculpt">Sculpt</button>
-      <button type="button" class="mode-btn" data-mode="mask">Mask</button>
-      <button type="button" class="mode-btn" data-mode="clip">Clip</button>
-      <button type="button" class="mode-btn" data-mode="texture">Texture</button>
+      <button type="button" class="mode-btn active" data-mode="sculpt" title="Sculpt mode (S)">Sculpt</button>
+      <button type="button" class="mode-btn" data-mode="mask" title="Mask mode (M)">Mask</button>
+      <button type="button" class="mode-btn" data-mode="clip" title="Clip mode (C)">Clip</button>
+      <button type="button" class="mode-btn" data-mode="texture" title="Texture mode (T)">Texture</button>
     </nav>
-    <button type="button" class="btn-primary" id="open-export-btn">Export</button>
+    <div class="topbar-actions">
+      <button type="button" class="install-btn" id="pwa-install-btn" title="Install Forma Sculpt">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#e06c4d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span>Install</span>
+      </button>
+      <button type="button" class="btn-primary" id="open-export-btn">Export</button>
+    </div>
   </header>
+
+  <div id="offline-pill" role="status">Offline Mode — Using cached studio</div>
+
+  <div class="modal-backdrop" id="ios-install-modal" role="dialog" aria-modal="true" aria-labelledby="ios-install-title">
+    <div class="modal-card" style="max-width:360px;">
+      <div class="modal-head">
+        <h2 id="ios-install-title">Install Forma Sculpt</h2>
+        <button type="button" class="icon-btn" id="close-ios-install-btn" aria-label="Close">&times;</button>
+      </div>
+      <div class="modal-body" style="gap:12px;">
+        <p style="font-size:13px;line-height:1.5;color:#b8bec9;margin:0;">Add Forma Sculpt to your Home Screen for full-screen offline sculpting:</p>
+        <ol style="font-size:13px;line-height:1.6;color:#e6e9ee;padding-left:18px;margin:0;">
+          <li>Tap the <strong>Share</strong> button in Safari.</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+        </ol>
+      </div>
+      <div class="modal-foot">
+        <button type="button" class="btn-primary" id="ok-ios-install-btn">Got it</button>
+      </div>
+    </div>
+  </div>
 
   <!-- Top-left mesh info & actions -->
   <div class="hud-left">
@@ -841,6 +975,7 @@
           <button type="button" class="dropdown-item" data-prim="bust">Classical Bust</button>
           <button type="button" class="dropdown-item" data-prim="sphere">Clay Sphere</button>
           <button type="button" class="dropdown-item" data-prim="cube">Sculpt Block</button>
+          <button type="button" class="dropdown-item" data-prim="flatCube">Plain Cube</button>
           <button type="button" class="dropdown-item" data-prim="torus">Torus Ring</button>
           <button type="button" class="dropdown-item" data-prim="cylinder">Cylinder</button>
           <button type="button" class="dropdown-item" data-prim="icosahedron">Low-Poly Core</button>
@@ -851,22 +986,27 @@
       <button type="button" class="chip-btn" id="subdivide-btn" title="Subdivide mesh (4× resolution)">Subdivide</button>
       <button type="button" class="chip-btn" id="optimize-btn" title="Optimize polygons (QEM decimation)">Optimize</button>
     </div>
-    <div class="opt-popover" id="optimize-popover" role="dialog" aria-label="Optimize Polygons">
-      <div style="display:flex;justify-content:space-between;align-items:center;">
-        <span style="font-size:12px;font-weight:600;color:#fff;">Optimize Polygons</span>
+  </div>
+
+  <!-- Top-level Optimize Polygons Popover (outside pointer-events:none HUD container) -->
+  <div class="opt-popover" id="optimize-popover" role="dialog" aria-label="Optimize Polygons">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+      <span style="font-size:12px;font-weight:600;color:#fff;">Optimize Polygons</span>
+      <div style="display:flex;align-items:center;gap:8px;">
         <span class="mono" style="font-size:11px;color:#e06c4d;" id="opt-ratio-label">50% keep</span>
+        <button type="button" id="close-optimize-btn" aria-label="Close optimize panel" style="background:none;border:none;color:#8d94a0;font-size:16px;line-height:1;padding:0 2px;cursor:pointer;">&times;</button>
       </div>
-      <input type="range" class="studio-slider" id="opt-ratio-slider" min="5" max="95" step="5" value="50" style="width:100%;" aria-label="Target polygon percentage" />
-      <div class="opt-presets">
-        <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.75">75%</button>
-        <button type="button" class="tool-btn subtle-active" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.5">50%</button>
-        <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.25">25%</button>
-        <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.1">10%</button>
-      </div>
-      <p class="mono" style="font-size:11px;color:#9aa0ab;margin:0;" id="opt-preview-text">0 → ~0 tris</p>
-      <label class="check-row"><input type="checkbox" id="opt-protect-mask" checked /> Preserve masked areas</label>
-      <button type="button" class="btn-primary" style="width:100%;justify-content:center;padding:8px;" id="apply-optimize-btn">Apply Optimization</button>
     </div>
+    <input type="range" class="studio-slider" id="opt-ratio-slider" min="5" max="95" step="5" value="50" style="width:100%;" aria-label="Target polygon percentage" />
+    <div class="opt-presets">
+      <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.75">75%</button>
+      <button type="button" class="tool-btn subtle-active" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.5">50%</button>
+      <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.25">25%</button>
+      <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.1">10%</button>
+    </div>
+    <p class="mono" style="font-size:11px;color:#9aa0ab;margin:0;" id="opt-preview-text">0 → ~0 tris</p>
+    <label class="check-row" style="cursor:pointer;"><input type="checkbox" id="opt-protect-mask" checked /> Preserve masked areas</label>
+    <button type="button" class="btn-primary" style="width:100%;justify-content:center;padding:8px;" id="apply-optimize-btn">Apply Optimization</button>
   </div>
 
   <!-- Top-right utilities -->
@@ -885,6 +1025,10 @@
       <button type="button" class="icon-btn active" id="grid-btn" title="Toggle grid" aria-label="Toggle studio grid">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect width="18" height="18" x="3" y="3" rx="2"/><path d="M3 9h18M3 15h18M9 3v18M15 3v18"/></svg>
       </button>
+      <button type="button" class="icon-btn" id="ortho-btn" title="Toggle Orthographic / 3D projection (O)" aria-label="Toggle orthographic projection" aria-pressed="false" style="width:auto;padding:0 8px;gap:4px;font-size:11px;font-weight:600;border:1px solid rgba(255,255,255,0.08);background:rgba(255,255,255,0.04);">
+        <svg id="ortho-btn-icon" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+        <span id="ortho-btn-label">3D</span>
+      </button>
       <button type="button" class="icon-btn" id="reset-cam-btn" title="Reset camera (F)" aria-label="Reset camera">
         <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
       </button>
@@ -895,7 +1039,7 @@
       <button type="button" class="cam-btn" data-cam="right">Side</button>
       <button type="button" class="cam-btn" data-cam="top">Top</button>
       <button type="button" class="cam-btn" data-cam="back">Back</button>
-      <button type="button" class="cam-btn" data-cam="perspective">3D</button>
+      <button type="button" class="cam-btn" data-cam="perspective">Iso</button>
     </div>
   </div>
 
@@ -925,13 +1069,25 @@
       <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>
       <span>View</span>
     </button>
+    <button type="button" class="touch-btn" id="touch-ortho-btn" aria-label="Toggle orthographic projection" aria-pressed="false" title="Toggle Orthographic / 3D (O)">
+      <svg id="touch-ortho-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/></svg>
+      <span id="touch-ortho-label">3D</span>
+    </button>
   </div>
 
   <!-- Collapsible Bottom Control Dock -->
   <div class="dock-shell" id="dock-shell">
-    <button type="button" class="dock-toggle" id="dock-toggle" title="Toggle controls (H)">
-      <span id="dock-toggle-label">Hide Controls</span>
-    </button>
+    <div class="dock-header" id="dock-header" title="Drag to move window · Double-click to reset position">
+      <span class="dock-grip" aria-hidden="true">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></svg>
+      </span>
+      <button type="button" class="dock-toggle" id="dock-toggle" title='Toggle controls (" or H) · Drag tab to move'>
+        <span id="dock-toggle-label">Hide Controls</span>
+      </button>
+      <button type="button" class="dock-reset" id="dock-reset-btn" title="Reset window position" aria-label="Reset controls position">
+        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+      </button>
+    </div>
     <div class="dock-panel">
       <!-- SCULPT PANEL -->
       <div id="panel-sculpt">
@@ -1022,11 +1178,17 @@
       <div id="panel-clip" class="hidden">
         <div class="dock-row wrap">
           <div class="btn-group">
-            <button type="button" class="tool-btn active" data-clip-tool="clipLine">Clip Line</button>
+            <button type="button" class="tool-btn active" data-clip-tool="clipLine">Flat Slice</button>
+            <button type="button" class="tool-btn" data-clip-tool="clipSpline">Spline Slice</button>
             <button type="button" class="tool-btn" data-clip-tool="clipBox">Trim Box</button>
             <button type="button" class="tool-btn" data-clip-tool="clipPlane">Slice Plane</button>
           </div>
           <div class="btn-group">
+            <span style="display:inline-flex;align-items:center;gap:4px;padding-right:8px;margin-right:4px;border-right:1px solid rgba(255,255,255,0.08);">
+              <button type="button" class="sym-btn active" data-sym="x" title="Mirror slice across X">X</button>
+              <button type="button" class="sym-btn" data-sym="y" title="Mirror slice across Y">Y</button>
+              <button type="button" class="sym-btn" data-sym="z" title="Mirror slice across Z">Z</button>
+            </span>
             <button type="button" class="tool-btn surface" id="clip-plane-vis-btn">Show Plane</button>
             <button type="button" class="tool-btn surface" id="clip-cutaway-btn">Cutaway Preview</button>
           </div>
@@ -1213,6 +1375,7 @@
       lighting: 'studio',
       wireframe: false,
       grid: true,
+      ortho: false,
       dockCollapsed: false,
       exportFmt: 'obj',
       blenderMode: 'glb',
@@ -1479,7 +1642,8 @@
           p.setXYZ(i, v.x, v.y, v.z);
         }
         name = 'Sculpt Block';
-      } else if (type === 'torus') { raw = new THREE.TorusGeometry(0.68, 0.28, 48, 96); name = 'Torus Ring'; }
+      } else if (type === 'flatCube') { raw = new THREE.BoxGeometry(1.4, 1.4, 1.4, 34, 34, 34); name = 'Plain Cube'; }
+      else if (type === 'torus') { raw = new THREE.TorusGeometry(0.68, 0.28, 48, 96); name = 'Torus Ring'; }
       else if (type === 'cylinder') { raw = new THREE.CylinderGeometry(0.62, 0.62, 1.6, 64, 40, false); name = 'Cylinder'; }
       else { raw = new THREE.IcosahedronGeometry(0.96, 3); name = 'Low-Poly Core'; }
       const w = weldGeometry(raw); raw.dispose();
@@ -1634,7 +1798,7 @@
     renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
     renderer.setSize(window.innerWidth, window.innerHeight);
     renderer.shadowMap.enabled = !isSoftwareGl;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.PCFShadowMap;
     mount.appendChild(renderer.domElement);
 
     const scene = new THREE.Scene();
@@ -1644,17 +1808,72 @@
     scene.environment = pmrem.fromScene(new RoomEnvironment(), 0.04).texture;
     pmrem.dispose();
 
-    const camera = new THREE.PerspectiveCamera(38, window.innerWidth / window.innerHeight, 0.05, 80);
-    camera.position.set(2.55, 1.85, 3.25);
+    const initAspect = window.innerWidth / Math.max(1, window.innerHeight);
+    const perspCamera = new THREE.PerspectiveCamera(38, initAspect, 0.05, 80);
+    perspCamera.position.set(2.55, 1.85, 3.25);
+    const initTarget = new THREE.Vector3(0, 1.02, 0);
+    const initHalfH = perspCamera.position.distanceTo(initTarget) * Math.tan(THREE.MathUtils.degToRad(perspCamera.fov * 0.5));
+    const orthoCamera = new THREE.OrthographicCamera(-initHalfH * initAspect, initHalfH * initAspect, initHalfH, -initHalfH, 0.05, 80);
+    orthoCamera.position.copy(perspCamera.position); orthoCamera.lookAt(initTarget);
+    let camera = perspCamera;
 
     const controls = new OrbitControls(camera, renderer.domElement);
-    controls.target.set(0, 1.02, 0);
+    controls.target.copy(initTarget);
+    controls.minZoom = 0.35; controls.maxZoom = 4.5;
     controls.enableDamping = !isSoftwareGl;
     controls.dampingFactor = 0.08;
     controls.minDistance = 1.25;
     controls.maxDistance = 10;
     controls.maxPolarAngle = Math.PI * 0.56;
     controls.update();
+
+    function setOrthoMode(nextOrtho) {
+      app.ortho = !!nextOrtho;
+      const tgt = controls.target;
+      const asp = window.innerWidth / Math.max(1, window.innerHeight);
+      const halfFov = THREE.MathUtils.degToRad(perspCamera.fov * 0.5);
+      if (app.ortho && camera !== orthoCamera) {
+        const dist = Math.max(0.5, perspCamera.position.distanceTo(tgt));
+        const halfH = dist * Math.tan(halfFov);
+        orthoCamera.position.copy(perspCamera.position);
+        orthoCamera.left = -halfH * asp; orthoCamera.right = halfH * asp;
+        orthoCamera.top = halfH; orthoCamera.bottom = -halfH;
+        orthoCamera.zoom = 1; orthoCamera.lookAt(tgt); orthoCamera.updateProjectionMatrix();
+        camera = orthoCamera; controls.object = orthoCamera; controls.update();
+      } else if (!app.ortho && camera !== perspCamera) {
+        const halfH = orthoCamera.top / Math.max(0.05, orthoCamera.zoom);
+        const newDist = THREE.MathUtils.clamp(halfH / Math.tan(halfFov), controls.minDistance, controls.maxDistance);
+        const dir = new THREE.Vector3().subVectors(orthoCamera.position, tgt);
+        if (dir.lengthSq() < 1e-6) dir.set(0, 0, 1);
+        dir.normalize();
+        perspCamera.position.copy(tgt).addScaledVector(dir, newDist);
+        perspCamera.aspect = asp; perspCamera.lookAt(tgt); perspCamera.updateProjectionMatrix();
+        camera = perspCamera; controls.object = perspCamera; controls.update();
+      }
+      const boxPath = '<path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>';
+      const sqPath = '<rect width="16" height="16" x="4" y="4" rx="2"/>';
+      const btn = document.getElementById('ortho-btn');
+      const lbl = document.getElementById('ortho-btn-label');
+      const ico = document.getElementById('ortho-btn-icon');
+      if (btn) {
+        btn.setAttribute('aria-pressed', String(app.ortho));
+        btn.style.background = app.ortho ? '#e06c4d' : 'rgba(255,255,255,0.04)';
+        btn.style.borderColor = app.ortho ? '#e06c4d' : 'rgba(255,255,255,0.08)';
+        btn.style.color = app.ortho ? '#fff' : '';
+      }
+      if (lbl) lbl.textContent = app.ortho ? 'Ortho' : '3D';
+      if (ico) ico.innerHTML = app.ortho ? sqPath : boxPath;
+      const tBtn = document.getElementById('touch-ortho-btn');
+      const tLbl = document.getElementById('touch-ortho-label');
+      const tIco = document.getElementById('touch-ortho-icon');
+      if (tBtn) {
+        tBtn.setAttribute('aria-pressed', String(app.ortho));
+        tBtn.classList.toggle('active', app.ortho);
+      }
+      if (tLbl) tLbl.textContent = app.ortho ? 'Ortho' : '3D';
+      if (tIco) tIco.innerHTML = app.ortho ? sqPath : boxPath;
+      requestRender();
+    }
 
     const hemiLight = new THREE.HemisphereLight('#bfd3f2', '#2f2924', 0.85); scene.add(hemiLight);
     const keyLight = new THREE.DirectionalLight('#ffeedb', 2.1);
@@ -1753,7 +1972,34 @@
         if (isSoftwareGl) afterDraw(done); else done();
       });
     }
-    controls.addEventListener('start', () => { camAnim = false; });
+    const _snapSph = new THREE.Spherical(), _snapOff = new THREE.Vector3();
+    const PHI_SNAPS = [0.04, Math.PI * 0.25, Math.PI * 0.5], AZ_STEP = Math.PI * 0.25;
+    let isOrbiting = false, shiftHeld = false, snapActive = false, snapR = 4, snapTheta = 0, snapPhi = Math.PI * 0.35, lastPtrX = 0, lastPtrY = 0;
+    function applySnappedOrbit() {
+      const th = Math.round(snapTheta / AZ_STEP) * AZ_STEP;
+      let ph = PHI_SNAPS[0], best = Infinity;
+      for (const p of PHI_SNAPS) { const df = Math.abs(snapPhi - p); if (df < best) { best = df; ph = p; } }
+      _snapSph.set(snapR, ph, th);
+      camera.position.setFromSpherical(_snapSph).add(controls.target);
+      camera.lookAt(controls.target);
+      requestRender();
+    }
+    function enterShiftSnap() {
+      if (snapActive || activeStroke || overlayDrag) return;
+      _snapOff.subVectors(camera.position, controls.target);
+      _snapSph.setFromVector3(_snapOff);
+      snapR = Math.max(0.5, _snapSph.radius); snapTheta = _snapSph.theta; snapPhi = _snapSph.phi;
+      snapActive = true; controls.enabled = false; applySnappedOrbit();
+    }
+    function exitShiftSnap() {
+      if (!snapActive) return;
+      snapActive = false; controls.enabled = true; controls.update(); requestRender();
+    }
+    window.addEventListener('keydown', (e) => { if (e.key === 'Shift') { shiftHeld = true; if (isOrbiting) enterShiftSnap(); } });
+    window.addEventListener('keyup', (e) => { if (e.key === 'Shift') { shiftHeld = false; exitShiftSnap(); } });
+    window.addEventListener('blur', () => { shiftHeld = false; isOrbiting = false; exitShiftSnap(); });
+    controls.addEventListener('start', () => { camAnim = false; isOrbiting = true; if (shiftHeld && !activeStroke && !overlayDrag) enterShiftSnap(); });
+    controls.addEventListener('end', () => { isOrbiting = false; exitShiftSnap(); });
     controls.addEventListener('change', requestRender);
 
     /* ---------- History & Stats ---------- */
@@ -1951,11 +2197,14 @@
 
     const dragSvg = document.getElementById('drag-svg'), dragBox = document.getElementById('drag-box');
     renderer.domElement.addEventListener('pointerdown', (e) => {
-      if (e.button !== 0) return;
+      lastPtrX = e.clientX; lastPtrY = e.clientY; shiftHeld = e.shiftKey;
+      if (e.button !== 0) { isOrbiting = true; if (e.shiftKey) enterShiftSnap(); return; }
       const rect = updateMouse(e);
-      if ((app.mode === 'mask' && app.maskTool === 'boxMask') || (app.mode === 'clip' && (app.clipTool === 'clipLine' || app.clipTool === 'clipBox'))) {
+      if ((app.mode === 'mask' && app.maskTool === 'boxMask') || (app.mode === 'clip' && (app.clipTool === 'clipLine' || app.clipTool === 'clipSpline' || app.clipTool === 'clipBox'))) {
         controls.enabled = false;
-        overlayDrag = { kind: app.mode === 'mask' ? 'boxMask' : app.clipTool, sx: e.clientX - rect.left, sy: e.clientY - rect.top, cx: e.clientX - rect.left, cy: e.clientY - rect.top };
+        const sx = e.clientX - rect.left, sy = e.clientY - rect.top;
+        const kind = app.mode === 'mask' ? 'boxMask' : app.clipTool;
+        overlayDrag = { kind, sx, sy, cx: sx, cy: sy, points: kind === 'clipSpline' ? [{ x: sx, y: sy }] : null };
         return;
       }
       const hit = hitMesh();
@@ -1983,30 +2232,329 @@
       positionCursor(hit);
     });
 
+    function signedArea2D(pts) {
+      let a = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const p = pts[i], q = pts[(i + 1) % pts.length];
+        a += p.u * q.v - q.u * p.v;
+      }
+      return a * 0.5;
+    }
+    function pointInTri2D(pu, pv, au, av, bu, bv, cu, cv) {
+      const c1 = (bu - au)*(pv - av) - (bv - av)*(pu - au);
+      const c2 = (cu - bu)*(pv - bv) - (cv - bv)*(pu - bu);
+      const c3 = (au - cu)*(pv - cv) - (av - cv)*(pu - cu);
+      return c1 >= -1e-9 && c2 >= -1e-9 && c3 >= -1e-9;
+    }
+    function earClipLoop(pts, loopVerts) {
+      const n = loopVerts.length; if (n < 3) return null;
+      const ccw = signedArea2D(pts) >= 0;
+      const order = []; for (let i = 0; i < n; i++) order.push(ccw ? i : n - 1 - i);
+      const tris = []; let guard = n * n + 64;
+      while (order.length > 3 && guard-- > 0) {
+        let clipped = false;
+        for (let i = 0; i < order.length; i++) {
+          const iP = order[(i - 1 + order.length) % order.length], iC = order[i], iN = order[(i + 1) % order.length];
+          const a = pts[iP], b = pts[iC], c = pts[iN];
+          if ((b.u - a.u)*(c.v - a.v) - (b.v - a.v)*(c.u - a.u) <= 1e-10) continue;
+          let inside = false;
+          for (let j = 0; j < order.length; j++) {
+            const idx = order[j]; if (idx === iP || idx === iC || idx === iN) continue;
+            if (pointInTri2D(pts[idx].u, pts[idx].v, a.u, a.v, b.u, b.v, c.u, c.v)) { inside = true; break; }
+          }
+          if (!inside) { tris.push(loopVerts[iP], loopVerts[iC], loopVerts[iN]); order.splice(i, 1); clipped = true; break; }
+        }
+        if (!clipped) return null;
+      }
+      if (order.length === 3) tris.push(loopVerts[order[0]], loopVerts[order[1]], loopVerts[order[2]]);
+      return tris;
+    }
+    function buildCapBasis(normal) {
+      const n = normal.clone().normalize();
+      const ref = Math.abs(n.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+      const u = new THREE.Vector3().crossVectors(ref, n).normalize();
+      const v = new THREE.Vector3().crossVectors(n, u).normalize();
+      return { u, v };
+    }
+    function pushOrientedTri(outIdx, positions, ia, ib, ic, desiredN) {
+      if (ia === ib || ib === ic || ia === ic) return;
+      if (desiredN) {
+        const ax = positions[ia*3], ay = positions[ia*3+1], az = positions[ia*3+2];
+        const ex = positions[ib*3]-ax, ey = positions[ib*3+1]-ay, ez = positions[ib*3+2]-az;
+        const fx = positions[ic*3]-ax, fy = positions[ic*3+1]-ay, fz = positions[ic*3+2]-az;
+        if ((ey*fz-ez*fy)*desiredN.x + (ez*fx-ex*fz)*desiredN.y + (ex*fy-ey*fx)*desiredN.z < 0) {
+          outIdx.push(ia, ic, ib); return;
+        }
+      }
+      outIdx.push(ia, ib, ic);
+    }
+    function sliceMeshBySDF(data, evalDist, capNormalFn, customProject2D) {
+      const geo = data.geometry, posAttr = geo.getAttribute('position'), uvAttr = geo.getAttribute('uv'), idx = geo.getIndex();
+      const pos = posAttr.array, uv = uvAttr ? uvAttr.array : null, bc = data.baseColors, mk = data.masks, vCount = data.vertexCount;
+      const dist = new Float32Array(vCount); let remV = 0, keepV = 0;
+      for (let i = 0; i < vCount; i++) {
+        let d = evalDist(pos[i*3], pos[i*3+1], pos[i*3+2]);
+        if (mk[i] > 0.5 && d > 0) d = -1e-4;
+        dist[i] = d; if (d > 0) remV++; else keepV++;
+      }
+      if (!remV || !keepV) return null;
+      const newPos = [], newUv = [], newBC = [], newMk = [], remap = new Int32Array(vCount).fill(-1);
+      for (let i = 0; i < vCount; i++) {
+        if (dist[i] <= 0) {
+          remap[i] = newPos.length / 3;
+          newPos.push(pos[i*3], pos[i*3+1], pos[i*3+2]);
+          if (uv) newUv.push(uv[i*2], uv[i*2+1]); else newUv.push(0, 0);
+          newBC.push(bc[i*3], bc[i*3+1], bc[i*3+2]);
+          newMk.push(mk[i]);
+        }
+      }
+      const edgeMap = new Map();
+      const getEV = (a, b) => {
+        const key = a < b ? `${a}_${b}` : `${b}_${a}`;
+        if (edgeMap.has(key)) return edgeMap.get(key);
+        const da = dist[a], db = dist[b], den = da - db;
+        const t = Math.abs(den) > 1e-12 ? THREE.MathUtils.clamp(da / den, 0, 1) : 0.5, it = 1 - t;
+        const id = newPos.length / 3;
+        newPos.push(pos[a*3]*it+pos[b*3]*t, pos[a*3+1]*it+pos[b*3+1]*t, pos[a*3+2]*it+pos[b*3+2]*t);
+        if (uv) newUv.push(uv[a*2]*it+uv[b*2]*t, uv[a*2+1]*it+uv[b*2+1]*t); else newUv.push(0, 0);
+        newBC.push(bc[a*3]*it+bc[b*3]*t, bc[a*3+1]*it+bc[b*3+1]*t, bc[a*3+2]*it+bc[b*3+2]*t);
+        newMk.push(mk[a]*it+mk[b]*t);
+        edgeMap.set(key, id); return id;
+      };
+      const newIdx = [], capEdges = [], tris = idx ? idx.count / 3 : vCount / 3; let remT = 0;
+      for (let t = 0; t < tris; t++) {
+        const a = idx ? idx.getX(t*3) : t*3, b = idx ? idx.getX(t*3+1) : t*3+1, c = idx ? idx.getX(t*3+2) : t*3+2;
+        const ka = dist[a] <= 0, kb = dist[b] <= 0, kc = dist[c] <= 0;
+        const cnt = (ka ? 1 : 0) + (kb ? 1 : 0) + (kc ? 1 : 0);
+        if (cnt === 3) newIdx.push(remap[a], remap[b], remap[c]);
+        else if (cnt === 0) remT++;
+        else if (cnt === 1) {
+          let v0=a, v1=b, v2=c; if (kb) { v0=b; v1=c; v2=a; } else if (kc) { v0=c; v1=a; v2=b; }
+          const p01 = getEV(v0, v1), p02 = getEV(v0, v2), r0 = remap[v0];
+          if (r0 !== p01 && p01 !== p02 && p02 !== r0) newIdx.push(r0, p01, p02);
+          if (p02 !== p01) capEdges.push([p02, p01]);
+          remT++;
+        } else {
+          let v0=a, v1=b, v2=c; if (!kb) { v0=b; v1=c; v2=a; } else if (!kc) { v0=c; v1=a; v2=b; }
+          const p01 = getEV(v0, v1), p02 = getEV(v0, v2), r1 = remap[v1], r2 = remap[v2];
+          if (r1 !== r2 && r2 !== p02 && p02 !== r1) newIdx.push(r1, r2, p02);
+          if (r1 !== p02 && p02 !== p01 && p01 !== r1) newIdx.push(r1, p02, p01);
+          if (p01 !== p02) capEdges.push([p01, p02]);
+          remT++;
+        }
+      }
+      if (!newIdx.length) return null;
+      if (capEdges.length >= 3) {
+        const outMap = new Map();
+        for (const [u, v] of capEdges) { let arr = outMap.get(u); if (!arr) { arr = []; outMap.set(u, arr); } arr.push(v); }
+        const loops = [];
+        for (const [start] of outMap) {
+          while (true) {
+            const list = outMap.get(start); if (!list || !list.length) break;
+            const loop = [start]; let curr = start, safe = capEdges.length + 4;
+            while (safe-- > 0) {
+              const nl = outMap.get(curr); if (!nl || !nl.length) break;
+              const nxt = nl.pop(); if (nxt === start) break;
+              loop.push(nxt); curr = nxt;
+            }
+            if (loop.length >= 3) loops.push(loop);
+          }
+        }
+        for (const loop of loops) {
+          const ln = loop.length; let cx=0,cy=0,cz=0,cu=0,cv=0,cr=0,cg=0,cb=0;
+          for (const vi of loop) {
+            cx+=newPos[vi*3]; cy+=newPos[vi*3+1]; cz+=newPos[vi*3+2];
+            cu+=newUv[vi*2]; cv+=newUv[vi*2+1];
+            cr+=newBC[vi*3]; cg+=newBC[vi*3+1]; cb+=newBC[vi*3+2];
+          }
+          const inv = 1 / ln; cx*=inv; cy*=inv; cz*=inv; cu*=inv; cv*=inv; cr*=inv; cg*=inv; cb*=inv;
+          const capN = capNormalFn ? (capNormalFn(cx, cy, cz) || null) : null;
+          let capped = false;
+          if (ln <= 420 && (capN || customProject2D)) {
+            let pts2D;
+            if (customProject2D) {
+              pts2D = loop.map(vi => customProject2D(newPos[vi*3], newPos[vi*3+1], newPos[vi*3+2]));
+            } else {
+              const basis = buildCapBasis(capN);
+              pts2D = loop.map(vi => {
+                const dx=newPos[vi*3]-cx, dy=newPos[vi*3+1]-cy, dz=newPos[vi*3+2]-cz;
+                return { u: dx*basis.u.x+dy*basis.u.y+dz*basis.u.z, v: dx*basis.v.x+dy*basis.v.y+dz*basis.v.z };
+              });
+            }
+            const cTris = earClipLoop(pts2D, loop);
+            if (cTris && cTris.length >= 3) {
+              for (let i = 0; i < cTris.length; i += 3) pushOrientedTri(newIdx, newPos, cTris[i], cTris[i+1], cTris[i+2], capN);
+              capped = true;
+            }
+          }
+          if (!capped) {
+            const cId = newPos.length / 3;
+            newPos.push(cx, cy, cz); newUv.push(cu, cv); newBC.push(cr, cg, cb); newMk.push(0);
+            for (let i = 0; i < ln; i++) pushOrientedTri(newIdx, newPos, loop[i], loop[(i+1)%ln], cId, capN);
+          }
+        }
+      }
+      const nextGeo = new THREE.BufferGeometry();
+      nextGeo.setAttribute('position', new THREE.Float32BufferAttribute(newPos, 3));
+      nextGeo.setAttribute('uv', new THREE.Float32BufferAttribute(newUv, 2));
+      nextGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(newBC), 3));
+      nextGeo.setIndex(newIdx);
+      return { meshData: createMeshData(nextGeo, data.name, false, new Float32Array(newBC), new Float32Array(newMk)), removedVertices: remV, removedTriangles: remT };
+    }
+
+    function applyLineClipNdc(startNdc, endNdc, invert) {
+      const dx = endNdc.x - startNdc.x, dy = endNdc.y - startNdc.y, len = Math.hypot(dx, dy);
+      if (len < 0.01) return null;
+      const sign = invert ? -1 : 1, nx = (-dy / len) * sign, ny = (dx / len) * sign;
+      const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      const worldCapN = new THREE.Vector3().addScaledVector(camRight, nx).addScaledVector(camUp, ny).normalize();
+      const invWorldRot = new THREE.Matrix3().setFromMatrix4(sculptMesh.matrixWorld.clone().invert());
+      const baseLocalN = worldCapN.clone().applyMatrix3(invWorldRot).normalize();
+      let curr = meshData, remV = 0, remT = 0;
+      for (const [sx, sy, sz] of symSigns()) {
+        const localN = new THREE.Vector3(baseLocalN.x*sx, baseLocalN.y*sy, baseLocalN.z*sz).normalize();
+        const res = sliceMeshBySDF(curr, (x, y, z) => {
+          _v.set(x*sx, y*sy, z*sz).applyMatrix4(sculptMesh.matrixWorld).project(camera);
+          return (_v.x - startNdc.x)*nx + (_v.y - startNdc.y)*ny;
+        }, () => localN);
+        if (res) { curr = res.meshData; remV += res.removedVertices; remT += res.removedTriangles; }
+      }
+      return remV ? { meshData: curr, removedVertices: remV, removedTriangles: remT } : null;
+    }
+
+    function applySplineClipNdc(ndcPoints, invert) {
+      if (ndcPoints.length < 2) return null;
+      const filtered = [new THREE.Vector2(ndcPoints[0].x, ndcPoints[0].y)];
+      for (let i = 1; i < ndcPoints.length; i++) {
+        const prev = filtered[filtered.length - 1];
+        if (Math.hypot(ndcPoints[i].x - prev.x, ndcPoints[i].y - prev.y) >= 0.035) filtered.push(new THREE.Vector2(ndcPoints[i].x, ndcPoints[i].y));
+      }
+      const lastRaw = ndcPoints[ndcPoints.length - 1], lastF = filtered[filtered.length - 1];
+      if (Math.hypot(lastRaw.x - lastF.x, lastRaw.y - lastF.y) > 0.005) filtered.push(new THREE.Vector2(lastRaw.x, lastRaw.y));
+      if (filtered.length < 2) return null;
+      if (filtered.length === 2) return applyLineClipNdc(filtered[0], filtered[1], invert);
+      const curve = new THREE.SplineCurve(filtered);
+      const poly = curve.getPoints(Math.min(80, Math.max(32, filtered.length * 6)));
+      const startTan = new THREE.Vector2().subVectors(poly[1], poly[0]);
+      if (startTan.lengthSq() > 1e-8) { startTan.normalize(); poly.unshift(poly[0].clone().addScaledVector(startTan, -3.5)); }
+      const endTan = new THREE.Vector2().subVectors(poly[poly.length - 1], poly[poly.length - 2]);
+      if (endTan.lengthSq() > 1e-8) { endTan.normalize(); poly.push(poly[poly.length - 1].clone().addScaledVector(endTan, 3.5)); }
+      const segCount = poly.length - 1, segNx = new Float32Array(segCount), segNy = new Float32Array(segCount), segL2 = new Float32Array(segCount), segCum = new Float32Array(segCount + 1);
+      const sign = invert ? -1 : 1;
+      for (let s = 0; s < segCount; s++) {
+        const dx = poly[s+1].x - poly[s].x, dy = poly[s+1].y - poly[s].y, l2 = dx*dx + dy*dy, l = Math.sqrt(l2) || 1;
+        segL2[s] = l2; segNx[s] = (-dy / l) * sign; segNy[s] = (dx / l) * sign; segCum[s+1] = segCum[s] + l;
+      }
+      const camInv = camera.matrixWorldInverse;
+      const nearest = (px, py) => {
+        let bestD2 = Infinity, bestDist = 0, bestArc = 0;
+        for (let s = 0; s < segCount; s++) {
+          const l2 = segL2[s]; if (l2 < 1e-10) continue;
+          const ax = poly[s].x, ay = poly[s].y, dx = poly[s+1].x - ax, dy = poly[s+1].y - ay;
+          let t = ((px - ax)*dx + (py - ay)*dy) / l2;
+          if (t < 0) t = 0; else if (t > 1) t = 1;
+          const ddx = px - (ax + dx*t), ddy = py - (ay + dy*t), d2 = ddx*ddx + ddy*ddy;
+          if (d2 < bestD2) {
+            bestD2 = d2;
+            bestDist = (ddx*segNx[s] + ddy*segNy[s]) >= 0 ? Math.sqrt(d2) : -Math.sqrt(d2);
+            bestArc = segCum[s] + Math.sqrt(l2)*t;
+          }
+        }
+        return { dist: bestDist, arc: bestArc };
+      };
+      let curr = meshData, remV = 0, remT = 0;
+      for (const [sx, sy, sz] of symSigns()) {
+        const res = sliceMeshBySDF(curr, (x, y, z) => {
+          _v.set(x*sx, y*sy, z*sz).applyMatrix4(sculptMesh.matrixWorld).project(camera);
+          return nearest(_v.x, _v.y).dist;
+        }, null, (x, y, z) => {
+          _v.set(x*sx, y*sy, z*sz).applyMatrix4(sculptMesh.matrixWorld);
+          const viewZ = _v.clone().applyMatrix4(camInv).z;
+          _v.project(camera);
+          return { u: nearest(_v.x, _v.y).arc, v: -viewZ };
+        });
+        if (res) { curr = res.meshData; remV += res.removedVertices; remT += res.removedTriangles; }
+      }
+      return remV ? { meshData: curr, removedVertices: remV, removedTriangles: remT } : null;
+    }
+
     window.addEventListener('pointermove', (e) => {
+      const dxP = e.clientX - lastPtrX, dyP = e.clientY - lastPtrY;
+      lastPtrX = e.clientX; lastPtrY = e.clientY; shiftHeld = e.shiftKey;
+      if (snapActive) {
+        snapTheta -= dxP * 0.008;
+        snapPhi = THREE.MathUtils.clamp(snapPhi - dyP * 0.008, 0.04, controls.maxPolarAngle);
+        applySnappedOrbit();
+        return;
+      }
+      if (isOrbiting && e.shiftKey && !activeStroke && !overlayDrag) { enterShiftSnap(); return; }
       updateMouse(e);
       if (overlayDrag) {
         const r = renderer.domElement.getBoundingClientRect();
         overlayDrag.cx = e.clientX - r.left; overlayDrag.cy = e.clientY - r.top;
+        const clipLineEl = document.getElementById('clip-line');
+        const clipSplineEl = document.getElementById('clip-spline');
+        const clipArrowsEl = document.getElementById('clip-spline-arrows');
+        const clipArrowEl = document.getElementById('clip-arrow');
+        const clipArrowTipEl = document.getElementById('clip-arrow-tip');
         if (overlayDrag.kind === 'clipLine') {
           dragBox.style.display = 'none'; dragSvg.style.display = 'block';
+          clipLineEl.style.display = ''; clipArrowEl.style.display = ''; clipArrowTipEl.style.display = '';
+          clipSplineEl.style.display = 'none'; clipArrowsEl.innerHTML = '';
           const dx = overlayDrag.cx - overlayDrag.sx, dy = overlayDrag.cy - overlayDrag.sy, len = Math.hypot(dx, dy) || 1;
+          const sign = (e.altKey || app.clipPlane.invert) ? -1 : 1;
           const mx = (overlayDrag.sx + overlayDrag.cx)*0.5, my = (overlayDrag.sy + overlayDrag.cy)*0.5;
-          const ax = mx + (-dy/len)*28, ay = my - (dx/len)*28;
-          document.getElementById('clip-line').setAttribute('x1', overlayDrag.sx);
-          document.getElementById('clip-line').setAttribute('y1', overlayDrag.sy);
-          document.getElementById('clip-line').setAttribute('x2', overlayDrag.cx);
-          document.getElementById('clip-line').setAttribute('y2', overlayDrag.cy);
-          document.getElementById('clip-arrow').setAttribute('x1', mx);
-          document.getElementById('clip-arrow').setAttribute('y1', my);
-          document.getElementById('clip-arrow').setAttribute('x2', ax);
-          document.getElementById('clip-arrow').setAttribute('y2', ay);
-          document.getElementById('clip-arrow-tip').setAttribute('cx', ax);
-          document.getElementById('clip-arrow-tip').setAttribute('cy', ay);
+          const ax = mx + (dy/len)*sign*28, ay = my + (-dx/len)*sign*28;
+          clipLineEl.setAttribute('x1', overlayDrag.sx);
+          clipLineEl.setAttribute('y1', overlayDrag.sy);
+          clipLineEl.setAttribute('x2', overlayDrag.cx);
+          clipLineEl.setAttribute('y2', overlayDrag.cy);
+          clipArrowEl.setAttribute('x1', mx);
+          clipArrowEl.setAttribute('y1', my);
+          clipArrowEl.setAttribute('x2', ax);
+          clipArrowEl.setAttribute('y2', ay);
+          clipArrowTipEl.setAttribute('cx', ax);
+          clipArrowTipEl.setAttribute('cy', ay);
           document.getElementById('clip-p0').setAttribute('cx', overlayDrag.sx);
           document.getElementById('clip-p0').setAttribute('cy', overlayDrag.sy);
           document.getElementById('clip-p1').setAttribute('cx', overlayDrag.cx);
           document.getElementById('clip-p1').setAttribute('cy', overlayDrag.cy);
+        } else if (overlayDrag.kind === 'clipSpline') {
+          dragBox.style.display = 'none'; dragSvg.style.display = 'block';
+          clipLineEl.style.display = 'none'; clipArrowEl.style.display = 'none'; clipArrowTipEl.style.display = 'none';
+          clipSplineEl.style.display = '';
+          const pts = overlayDrag.points;
+          const last = pts[pts.length - 1];
+          if (Math.hypot(overlayDrag.cx - last.x, overlayDrag.cy - last.y) >= 4) {
+            pts.push({ x: overlayDrag.cx, y: overlayDrag.cy });
+          }
+          let d = `M ${pts[0].x.toFixed(1)} ${pts[0].y.toFixed(1)}`;
+          if (pts.length === 2) d += ` L ${pts[1].x.toFixed(1)} ${pts[1].y.toFixed(1)}`;
+          else {
+            for (let i = 1; i < pts.length - 1; i++) {
+              const mx = (pts[i].x + pts[i+1].x)*0.5, my = (pts[i].y + pts[i+1].y)*0.5;
+              d += ` Q ${pts[i].x.toFixed(1)} ${pts[i].y.toFixed(1)} ${mx.toFixed(1)} ${my.toFixed(1)}`;
+            }
+            const lp = pts[pts.length - 1]; d += ` L ${lp.x.toFixed(1)} ${lp.y.toFixed(1)}`;
+          }
+          clipSplineEl.setAttribute('d', d);
+          const sign = (e.altKey || app.clipPlane.invert) ? -1 : 1;
+          let arrowHtml = '';
+          if (pts.length >= 2) {
+            const idxs = pts.length >= 8 ? [Math.floor(pts.length*0.25), Math.floor(pts.length*0.5), Math.floor(pts.length*0.75)] : [Math.floor(pts.length*0.5)];
+            for (const idx of idxs) {
+              const pPrev = pts[Math.max(0, idx-1)], pNext = pts[Math.min(pts.length-1, idx+1)];
+              const dx = pNext.x - pPrev.x, dy = pNext.y - pPrev.y, len = Math.hypot(dx, dy) || 1;
+              const px = pts[idx].x, py = pts[idx].y, ax = px + (dy/len)*sign*22, ay = py + (-dx/len)*sign*22;
+              arrowHtml += `<line x1="${px.toFixed(1)}" y1="${py.toFixed(1)}" x2="${ax.toFixed(1)}" y2="${ay.toFixed(1)}" stroke="#e06c4d" stroke-width="2"/><circle cx="${ax.toFixed(1)}" cy="${ay.toFixed(1)}" r="3" fill="#e06c4d"/>`;
+            }
+          }
+          clipArrowsEl.innerHTML = arrowHtml;
+          document.getElementById('clip-p0').setAttribute('cx', overlayDrag.sx);
+          document.getElementById('clip-p0').setAttribute('cy', overlayDrag.sy);
+          document.getElementById('clip-p1').setAttribute('cx', pts[pts.length-1].x);
+          document.getElementById('clip-p1').setAttribute('cy', pts[pts.length-1].y);
         } else {
           dragSvg.style.display = 'none'; dragBox.style.display = 'block';
           dragBox.className = overlayDrag.kind === 'boxMask' ? 'mask-mode' : '';
@@ -2044,15 +2592,18 @@
     });
 
     window.addEventListener('pointerup', (e) => {
+      if (isOrbiting || snapActive) { isOrbiting = false; exitShiftSnap(); }
       if (overlayDrag) {
         const d = overlayDrag; overlayDrag = null;
         dragSvg.style.display = 'none'; dragBox.style.display = 'none';
+        document.getElementById('clip-spline').setAttribute('d', '');
+        document.getElementById('clip-spline-arrows').innerHTML = '';
         controls.enabled = true;
         if (Math.hypot(d.cx - d.sx, d.cy - d.sy) < 8) return;
         const r = renderer.domElement.getBoundingClientRect();
         const sx = (d.sx/r.width)*2-1, sy = -(d.sy/r.height)*2+1, ex = (d.cx/r.width)*2-1, ey = -(d.cy/r.height)*2+1;
         sculptMesh.updateWorldMatrix(true, false);
-        const snap = snapshot(false);
+        const snap = snapshot(d.kind !== 'boxMask');
         const pos = meshData.geometry.getAttribute('position').array;
         if (d.kind === 'boxMask') {
           const minX = Math.min(sx,ex), maxX = Math.max(sx,ex), minY = Math.min(sy,ey), maxY = Math.max(sy,ey);
@@ -2063,38 +2614,26 @@
           }
           if (ch) { syncColors(meshData); pushUndo(snap); updateStatsUI(); requestRender(); notify(e.altKey ? 'Cleared box mask' : 'Applied box mask'); }
         } else if (d.kind === 'clipLine') {
-          const dx = ex - sx, dy = ey - sy, len = Math.hypot(dx, dy) || 1, nx = -dy/len, ny = dx/len;
-          const invW = sculptMesh.matrixWorld.clone().invert(); let count = 0;
-          for (let i = 0; i < meshData.vertexCount; i++) {
-            const u = 1 - meshData.masks[i]; if (u <= 0.01) continue;
-            const i3 = i*3;
-            _v.set(pos[i3], pos[i3+1], pos[i3+2]).applyMatrix4(sculptMesh.matrixWorld).project(camera);
-            const side = (_v.x - sx)*nx + (_v.y - sy)*ny;
-            if (side > 0) {
-              _v.x -= nx*side*u; _v.y -= ny*side*u;
-              _v.unproject(camera).applyMatrix4(invW);
-              pos[i3]=_v.x; pos[i3+1]=_v.y; pos[i3+2]=_v.z; count++;
-            }
-          }
-          if (count) { meshData.geometry.getAttribute('position').needsUpdate = true; meshData.geometry.computeVertexNormals(); pushUndo(snap); updateStatsUI(); requestRender(); notify(`Clipped ${count.toLocaleString()} vertices`); }
+          const invert = e.altKey || app.clipPlane.invert;
+          const res = applyLineClipNdc({ x: sx, y: sy }, { x: ex, y: ey }, invert);
+          if (res) { pushUndo(snap); applyMeshData(res.meshData, false); notify(`Sliced off ${res.removedTriangles.toLocaleString()} tris`); }
+        } else if (d.kind === 'clipSpline') {
+          const invert = e.altKey || app.clipPlane.invert;
+          const rawPts = d.points && d.points.length >= 2 ? d.points : [{ x: d.sx, y: d.sy }, { x: d.cx, y: d.cy }];
+          const ndcPts = rawPts.map(pt => ({ x: (pt.x/r.width)*2-1, y: -(pt.y/r.height)*2+1 }));
+          const res = applySplineClipNdc(ndcPts, invert);
+          if (res) { pushUndo(snap); applyMeshData(res.meshData, false); notify(`Spline-sliced off ${res.removedTriangles.toLocaleString()} tris`); }
         } else if (d.kind === 'clipBox') {
           const minX = Math.min(sx,ex), maxX = Math.max(sx,ex), minY = Math.min(sy,ey), maxY = Math.max(sy,ey);
-          const invW = sculptMesh.matrixWorld.clone().invert(), hits = [];
-          let zMin = Infinity, zMax = -Infinity;
-          for (let i = 0; i < meshData.vertexCount; i++) {
-            const u = 1 - meshData.masks[i]; if (u <= 0.01) continue;
-            const i3 = i*3;
-            _v.set(pos[i3], pos[i3+1], pos[i3+2]).applyMatrix4(sculptMesh.matrixWorld).project(camera);
-            if (_v.x>=minX && _v.x<=maxX && _v.y>=minY && _v.y<=maxY) { hits.push([i,_v.x,_v.y,_v.z,u]); zMin=Math.min(zMin,_v.z); zMax=Math.max(zMax,_v.z); }
+          let curr = meshData, remV = 0, remT = 0;
+          for (const [ssx, ssy, ssz] of symSigns()) {
+            const res = sliceMeshBySDF(curr, (x, y, z) => {
+              _v.set(x*ssx, y*ssy, z*ssz).applyMatrix4(sculptMesh.matrixWorld).project(camera);
+              return Math.min(_v.x - minX, maxX - _v.x, _v.y - minY, maxY - _v.y);
+            });
+            if (res) { curr = res.meshData; remV += res.removedVertices; remT += res.removedTriangles; }
           }
-          const tZ = zMin + (zMax - zMin) * 0.42; let count = 0;
-          for (const [i, hx, hy, hz, u] of hits) {
-            if (hz < tZ) {
-              _v.set(hx, hy, THREE.MathUtils.lerp(hz, tZ, u)).unproject(camera).applyMatrix4(invW);
-              pos[i*3]=_v.x; pos[i*3+1]=_v.y; pos[i*3+2]=_v.z; count++;
-            }
-          }
-          if (count) { meshData.geometry.getAttribute('position').needsUpdate = true; meshData.geometry.computeVertexNormals(); pushUndo(snap); updateStatsUI(); requestRender(); notify(`Trimmed ${count.toLocaleString()} vertices`); }
+          if (remV) { pushUndo(snap); applyMeshData(curr, false); notify(`Cut out ${remT.toLocaleString()} tris`); }
         }
         return;
       }
@@ -2827,7 +3366,7 @@
       const h = document.getElementById('dock-hint');
       if (app.mode === 'sculpt') h.textContent = 'Drag on mesh to sculpt · Shift smooth · Alt invert · Drag background to orbit';
       else if (app.mode === 'mask') h.textContent = app.maskTool === 'boxMask' ? 'Drag rectangle to mask · Alt drag to clear region' : 'Paint mask to protect vertices · Alt drag to erase';
-      else if (app.mode === 'clip') h.textContent = app.clipTool === 'clipLine' ? 'Drag a cut line across the model to slice and flatten' : app.clipTool === 'clipBox' ? 'Drag a rectangle to trim front surface depth' : 'Position plane and click Apply Slice to flatten mesh base';
+      else if (app.mode === 'clip') h.textContent = app.clipTool === 'clipLine' ? 'Drag a straight line to flat-slice · Alt flips side' : app.clipTool === 'clipSpline' ? 'Draw a smooth spline curve to slice · Alt flips side' : app.clipTool === 'clipBox' ? 'Drag a rectangle to trim front surface depth' : 'Position plane and click Apply Slice to flatten mesh base';
       else h.textContent = 'Paint color on unmasked regions · Adjust material finish & bump grain';
       mount.classList.toggle('crosshair', (app.mode === 'clip' && app.clipTool !== 'clipPlane') || (app.mode === 'mask' && app.maskTool === 'boxMask'));
     }
@@ -2848,7 +3387,8 @@
     });
     document.querySelectorAll('[data-sym]').forEach(b => b.onclick = () => {
       const a = b.dataset.sym; app.symmetry[a] = !app.symmetry[a];
-      b.classList.toggle('active', app.symmetry[a]); updateStatsUI();
+      document.querySelectorAll(`[data-sym="${a}"]`).forEach(x => x.classList.toggle('active', app.symmetry[a]));
+      updateStatsUI();
     });
     document.querySelectorAll('[data-falloff]').forEach(b => b.onclick = () => {
       app.falloff = b.dataset.falloff;
@@ -2961,18 +3501,28 @@
       document.getElementById('clip-offset-val').textContent = app.clipPlane.offset.toFixed(2); updateClipVisuals();
     };
     document.getElementById('apply-clip-btn').onclick = () => {
-      const snap = snapshot(false), pa = meshData.geometry.getAttribute('position'), pos = pa.array;
-      const axIdx = app.clipPlane.axis === 'x' ? 0 : app.clipPlane.axis === 'y' ? 1 : 2;
-      let count = 0;
-      for (let i = 0; i < meshData.vertexCount; i++) {
-        const u = 1 - meshData.masks[i]; if (u <= 0.01) continue;
-        const val = pos[i*3 + axIdx];
-        if (app.clipPlane.invert ? val > app.clipPlane.offset : val < app.clipPlane.offset) {
-          pos[i*3 + axIdx] = THREE.MathUtils.lerp(val, app.clipPlane.offset, u); count++;
+      const snap = snapshot(true);
+      const ax = app.clipPlane.axis, off = app.clipPlane.offset, inv = app.clipPlane.invert;
+      const mirrorSelf = Boolean(app.symmetry[ax] && ax !== 'y'), absOff = Math.abs(off);
+      const pick = (x, y, z) => ax === 'x' ? x : ax === 'y' ? y : z;
+      const axisVec = (s) => new THREE.Vector3(ax === 'x' ? s : 0, ax === 'y' ? s : 0, ax === 'z' ? s : 0);
+      let res = null;
+      if (mirrorSelf) {
+        if (!inv) {
+          let curr = meshData, remV = 0, remT = 0;
+          const r1 = sliceMeshBySDF(curr, (x, y, z) => pick(x, y, z) - absOff, () => axisVec(1));
+          if (r1) { curr = r1.meshData; remV += r1.removedVertices; remT += r1.removedTriangles; }
+          const r2 = sliceMeshBySDF(curr, (x, y, z) => -absOff - pick(x, y, z), () => axisVec(-1));
+          if (r2) { curr = r2.meshData; remV += r2.removedVertices; remT += r2.removedTriangles; }
+          if (remV) res = { meshData: curr, removedVertices: remV, removedTriangles: remT };
+        } else {
+          res = sliceMeshBySDF(meshData, (x, y, z) => absOff - Math.abs(pick(x, y, z)), (cx, cy, cz) => axisVec(pick(cx, cy, cz) >= 0 ? -1 : 1));
         }
+      } else {
+        res = sliceMeshBySDF(meshData, (x, y, z) => inv ? (pick(x, y, z) - off) : (off - pick(x, y, z)), () => axisVec(inv ? 1 : -1));
       }
-      if (count) { pa.needsUpdate = true; meshData.geometry.computeVertexNormals(); pushUndo(snap); updateStatsUI(); requestRender(); notify(`Clipped ${count.toLocaleString()} vertices`); }
-      else notify('No unmasked vertices intersect the clip side.');
+      if (res) { pushUndo(snap); applyMeshData(res.meshData, false); notify(`Sliced off ${res.removedTriangles.toLocaleString()} tris along ${ax.toUpperCase()} plane`); }
+      else notify('No unmasked geometry intersects the clip side.');
     };
 
     // Texture & lighting
@@ -3045,6 +3595,12 @@
     };
     // Optimize polygons popover
     const optPop = document.getElementById('optimize-popover');
+    optPop.addEventListener('pointerdown', (e) => e.stopPropagation());
+    optPop.addEventListener('click', (e) => e.stopPropagation());
+    document.getElementById('close-optimize-btn').onclick = () => {
+      optPop.classList.remove('open');
+      document.getElementById('optimize-btn').classList.remove('active');
+    };
     const refreshOptUI = () => {
       document.getElementById('opt-ratio-label').textContent = `${Math.round(app.optimizeRatio * 100)}% keep`;
       document.getElementById('opt-ratio-slider').value = Math.round(app.optimizeRatio * 100);
@@ -3092,13 +3648,82 @@
     document.getElementById('redo-btn').onclick = redo;
     document.getElementById('wire-btn').onclick = (e) => { app.wireframe = !app.wireframe; wireOverlay.visible = app.wireframe; e.currentTarget.classList.toggle('active', app.wireframe); requestRender(); };
     document.getElementById('grid-btn').onclick = (e) => { app.grid = !app.grid; floorGroup.visible = app.grid; e.currentTarget.classList.toggle('active', app.grid); requestRender(); };
+    document.getElementById('ortho-btn').onclick = () => {
+      setOrthoMode(!app.ortho);
+      notify(app.ortho ? 'Orthographic view' : 'Perspective (3D) view');
+    };
+    document.getElementById('touch-ortho-btn').onclick = () => {
+      setOrthoMode(!app.ortho);
+      notify(app.ortho ? 'Orthographic view' : 'Perspective (3D) view');
+    };
     document.getElementById('reset-cam-btn').onclick = () => setCamera('perspective');
     document.querySelectorAll('[data-cam]').forEach(b => b.onclick = () => setCamera(b.dataset.cam));
+    const dockShell = document.getElementById('dock-shell');
+    const dockHeader = document.getElementById('dock-header');
+    const dockOffset = { x: 0, y: 0 };
+    let dockDrag = null, dockSuppressClick = false;
+    function clampDockOffset(x, y) {
+      const vw = window.innerWidth, vh = window.innerHeight;
+      const tabW = dockHeader.offsetWidth || 160, tabH = dockHeader.offsetHeight || 32;
+      const dockH = app.dockCollapsed ? tabH : (dockShell.offsetHeight || tabH);
+      const maxX = Math.max(0, vw * 0.5 - tabW * 0.5 - 8);
+      const minY = Math.min(0, -(vh - 16 - dockH - 58));
+      return { x: Math.round(Math.max(-maxX, Math.min(maxX, x))), y: Math.round(Math.max(minY, Math.min(12, y))) };
+    }
+    function applyDockTransform() {
+      const moved = Math.abs(dockOffset.x) > 1 || Math.abs(dockOffset.y) > 1;
+      dockShell.classList.toggle('moved', moved);
+      const collapseY = (app.dockCollapsed && !moved) ? 'calc(100% - 30px)' : '0px';
+      dockShell.style.transform = `translate(calc(-50% + ${dockOffset.x}px), calc(${collapseY} + ${dockOffset.y}px))`;
+    }
+    function resetDockPos() {
+      dockOffset.x = 0; dockOffset.y = 0; applyDockTransform();
+    }
+    dockHeader.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0 && e.pointerType === 'mouse') return;
+      if (e.target.closest('#dock-reset-btn')) return;
+      dockDrag = { id: e.pointerId, sx: e.clientX, sy: e.clientY, ox: dockOffset.x, oy: dockOffset.y, moved: false };
+      dockSuppressClick = false;
+      const onMove = (ev) => {
+        if (!dockDrag || dockDrag.id !== ev.pointerId) return;
+        const dx = ev.clientX - dockDrag.sx, dy = ev.clientY - dockDrag.sy;
+        if (!dockDrag.moved && Math.hypot(dx, dy) >= 5) {
+          dockDrag.moved = true; dockSuppressClick = true; dockShell.classList.add('dragging');
+        }
+        if (dockDrag.moved) {
+          const c = clampDockOffset(dockDrag.ox + dx, dockDrag.oy + dy);
+          dockOffset.x = c.x; dockOffset.y = c.y; applyDockTransform();
+        }
+      };
+      const onUp = (ev) => {
+        if (!dockDrag || dockDrag.id !== ev.pointerId) return;
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        window.removeEventListener('pointercancel', onUp);
+        if (dockDrag.moved) {
+          dockShell.classList.remove('dragging');
+          setTimeout(() => { dockSuppressClick = false; }, 0);
+        }
+        dockDrag = null;
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      window.addEventListener('pointercancel', onUp);
+    });
+    dockHeader.addEventListener('dblclick', resetDockPos);
+    document.getElementById('dock-reset-btn').onclick = (e) => { e.stopPropagation(); resetDockPos(); };
+    window.addEventListener('resize', () => {
+      if (dockOffset.x === 0 && dockOffset.y === 0) return;
+      const c = clampDockOffset(dockOffset.x, dockOffset.y);
+      dockOffset.x = c.x; dockOffset.y = c.y; applyDockTransform();
+    });
     document.getElementById('dock-toggle').onclick = () => {
+      if (dockSuppressClick) { dockSuppressClick = false; return; }
       app.dockCollapsed = !app.dockCollapsed;
-      document.getElementById('dock-shell').classList.toggle('collapsed', app.dockCollapsed);
+      dockShell.classList.toggle('collapsed', app.dockCollapsed);
       document.getElementById('touch-rail').classList.toggle('dock-collapsed', app.dockCollapsed);
       document.getElementById('dock-toggle-label').textContent = app.dockCollapsed ? 'Show Controls' : 'Hide Controls';
+      applyDockTransform();
     };
 
     // Export modal
@@ -3192,32 +3817,106 @@
     vp.addEventListener('drop', e => { e.preventDefault(); dropBanner.classList.remove('active'); const f = e.dataTransfer.files?.[0]; if (f) handleImport(f); });
 
     // Keyboard shortcuts
-    const brushKeys = ['draw','clay','smooth','inflate','pinch','crease','flatten','grab'];
+    const brushKeys = [['draw','Draw'],['clay','Clay'],['smooth','Smooth'],['inflate','Inflate'],['pinch','Pinch'],['crease','Crease'],['flatten','Flatten'],['grab','Grab']];
+    const maskKeys = [['maskBrush','Paint Mask'],['unmaskBrush','Erase Mask'],['boxMask','Box Mask']];
+    const clipKeys = [['clipLine','Flat Slice'],['clipSpline','Spline Slice'],['clipBox','Trim Box'],['clipPlane','Slice Plane']];
     window.addEventListener('keydown', e => {
       if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
       const k = e.key.toLowerCase();
-      if (k === 'h') document.getElementById('dock-toggle').click();
+      if (e.key === '"' || e.key === 'é' || e.code === 'Backquote' || k === 'h') { e.preventDefault(); document.getElementById('dock-toggle').click(); return; }
+      if (e.metaKey || e.ctrlKey || e.altKey) return;
+      if (k === 's') { setMode('sculpt'); notify('Mode: Sculpt'); }
+      else if (k === 'm') { setMode('mask'); notify('Mode: Mask'); }
+      else if (k === 'c') { setMode('clip'); notify('Mode: Clip'); }
+      else if (k === 't') { setMode('texture'); notify('Mode: Texture'); }
       else if (k === '[') syncRadius(Math.max(0.05, +(app.radius - 0.04).toFixed(2)));
       else if (k === ']') syncRadius(Math.min(0.85, +(app.radius + 0.04).toFixed(2)));
       else if (k === 'w') document.getElementById('wire-btn').click();
+      else if (k === 'o') { setOrthoMode(!app.ortho); notify(app.ortho ? 'Orthographic view' : 'Perspective (3D) view'); }
       else if (k === 'f') setCamera('perspective');
       else if (k >= '1' && k <= '8') {
-        setMode('sculpt');
-        const b = brushKeys[Number(k) - 1];
-        app.brush = b; document.querySelectorAll('[data-brush]').forEach(x => x.classList.toggle('active', x.dataset.brush === b));
+        const idx = Number(k) - 1;
+        if (app.mode === 'sculpt' && brushKeys[idx]) {
+          const [id, label] = brushKeys[idx];
+          app.brush = id; syncBrushUI(); notify(`Sculpt: ${label}`);
+        } else if (app.mode === 'mask' && maskKeys[idx]) {
+          const [id, label] = maskKeys[idx];
+          const el = document.querySelector(`[data-mask-tool="${id}"]`);
+          if (el) el.click();
+          notify(`Mask: ${label}`);
+        } else if (app.mode === 'clip' && clipKeys[idx]) {
+          const [id, label] = clipKeys[idx];
+          const el = document.querySelector(`[data-clip-tool="${id}"]`);
+          if (el) el.click();
+          notify(`Clip: ${label}`);
+        } else if (app.mode === 'texture' && MATERIAL_PRESETS[idx]) {
+          const p = MATERIAL_PRESETS[idx];
+          const el = document.querySelector(`[data-mat="${p.id}"]`);
+          if (el) el.click();
+          notify(`Material: ${p.label}`);
+        }
       }
     });
 
     // Resize & initial frame
     window.addEventListener('resize', () => {
-      camera.aspect = window.innerWidth / window.innerHeight;
-      camera.updateProjectionMatrix();
+      const asp = window.innerWidth / Math.max(1, window.innerHeight);
+      perspCamera.aspect = asp; perspCamera.updateProjectionMatrix();
+      const halfH = orthoCamera.top;
+      orthoCamera.left = -halfH * asp; orthoCamera.right = halfH * asp; orthoCamera.updateProjectionMatrix();
       renderer.setSize(window.innerWidth, window.innerHeight);
       requestRender();
     });
     updateShadowSize(); updateStatsUI(); updateHistoryUI(); requestRender();
+
+    // PWA install prompt, offline status & service worker registration
+    (() => {
+      const installBtn = document.getElementById('pwa-install-btn');
+      const iosModal = document.getElementById('ios-install-modal');
+      const offlinePill = document.getElementById('offline-pill');
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+      const isIOS = /iphone|ipad|ipod/.test(navigator.userAgent.toLowerCase());
+      let deferredPrompt = null;
+
+      const syncOnline = () => offlinePill.classList.toggle('show', !navigator.onLine);
+      window.addEventListener('online', syncOnline);
+      window.addEventListener('offline', syncOnline);
+      syncOnline();
+
+      if (!isStandalone) {
+        if (isIOS) installBtn.classList.add('show');
+        window.addEventListener('beforeinstallprompt', (e) => {
+          e.preventDefault();
+          deferredPrompt = e;
+          installBtn.classList.add('show');
+        });
+        window.addEventListener('appinstalled', () => {
+          deferredPrompt = null;
+          installBtn.classList.remove('show');
+          notify('Forma Sculpt installed');
+        });
+      }
+
+      installBtn.onclick = async () => {
+        if (deferredPrompt) {
+          await deferredPrompt.prompt();
+          const { outcome } = await deferredPrompt.userChoice;
+          if (outcome === 'accepted') { deferredPrompt = null; installBtn.classList.remove('show'); }
+        } else if (isIOS) {
+          iosModal.classList.add('open');
+        }
+      };
+      const closeIos = () => iosModal.classList.remove('open');
+      document.getElementById('close-ios-install-btn').onclick = closeIos;
+      document.getElementById('ok-ios-install-btn').onclick = closeIos;
+      iosModal.onclick = (e) => { if (e.target.id === 'ios-install-modal') closeIos(); };
+
+      if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+        navigator.serviceWorker.register('./sw.js').catch(() => {});
+      }
+    })();
   </script>
 </body>
 </html>

@@ -18,6 +18,7 @@ The repository includes a **standalone single-file [`index.html`](index.html)** 
   - Start from welded primitives (`Classical Bust`, `Clay Sphere`, `Sculpt Block`, `Torus Ring`, `Cylinder`, `Low-Poly Core`) and subdivide for 4× triangle density per step.
   - Export **Wavefront OBJ** (normals, UVs, vertex RGB colors, and optional `.mtl`), **Binary or ASCII STL** (scale presets, live millimeter dimensions, Z-up slicer orientation, and flat build-plate grounding), **Blender GLB Binary**, **`.blend` Generator Script (`.py`)** (run `blender --background --python <name>_to_blend.py`), baked **Texture PNG**, and studio render screenshots.
 - **Mobile Touch Shortcuts**: Floating thumb-reachable touch rail on narrow screens for one-tap **Add/Carve** inversion, **Quick Smooth** toggle, **Brush Size `+/−`**, and **Camera View** cycling.
+- **Installable PWA & Offline Support**: Includes sculpted app icons (`192px`, `512px`, maskable, iOS `apple-touch-icon`, SVG favicon), Web App Manifest, service worker caching for offline use, an in-app **Install** button (plus iOS Safari guide), and an offline indicator.
 - **Studio Controls**: Undo/redo history stack, camera presets (`Front`, `Side`, `Top`, `Back`, `3D`), wireframe and floor grid toggles, and a collapsible bottom control dock.
 
 ## Controls & Shortcuts

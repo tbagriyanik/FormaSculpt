@@ -27,7 +27,8 @@ jobs:
       - name: Prepare static site folder
         run: |
           mkdir -p _site
-          cp index.html _site/index.html
+          cp index.html manifest.webmanifest sw.js _site/
+          cp public/icon.svg public/favicon.ico public/favicon-32x32.png public/apple-touch-icon.png public/pwa-192x192.png public/pwa-512x512.png public/pwa-maskable-512x512.png _site/
           touch _site/.nojekyll
 
       - name: Configure GitHub Pages
