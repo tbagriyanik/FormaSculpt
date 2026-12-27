@@ -1,0 +1,6 @@
+{
+  "name": "Forma Sculpt",
+  "description": "Online 3D sculpting, masking, clipping, texture painting, and OBJ/STL export studio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

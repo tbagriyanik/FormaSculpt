@@ -1,0 +1,1713 @@
+'use client';
+
+import React, {
+  forwardRef,
+  useEffect,
+  useImperativeHandle,
+  useRef,
+  useState,
+} from 'react';
+import * as THREE from 'three';
+import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
+import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
+import {
+  buildPrimitive,
+  createSculptMeshData,
+  generateSphericalUVs,
+  subdivideMeshData,
+  syncDisplayColors,
+  type SculptMeshData,
+} from '@/lib/sculpt/primitives';
+import {
+  applyBoxClip,
+  applyBoxMask,
+  applyGrabStroke,
+  applyLineClip,
+  applyMaskStroke,
+  applyPaintStroke,
+  applyPlaneClip,
+  applySculptStroke,
+  beginGrabStroke,
+  blurMask,
+  clearMask,
+  computeMeshStats,
+  extrudeMaskedRelief,
+  fillMask,
+  invertMask,
+  maskByCavity,
+  maskByHeight,
+  sharpenMask,
+  type GrabCache,
+} from '@/lib/sculpt/engine';
+import {
+  createBumpTexture,
+  createContactShadowTexture,
+} from '@/lib/sculpt/textures';
+import {
+  exportOBJ,
+  exportSTL,
+  exportVertexColorTexturePNG,
+  importMeshFile,
+} from '@/lib/sculpt/io';
+import {
+  MATERIAL_PRESETS,
+  type BrushSettings,
+  type CameraPresetId,
+  type ClipPlaneState,
+  type ClipToolId,
+  type ExportOptions,
+  type HistoryState,
+  type LightingPresetId,
+  type MaskSettings,
+  type MeshStats,
+  type PrimitiveType,
+  type SculptMeshSnapshot,
+  type StudioMode,
+  type TextureSettings,
+} from '@/lib/sculpt/types';
+
+export interface StudioViewportHandle {
+  undo: () => void;
+  redo: () => void;
+  loadPrimitive: (type: PrimitiveType) => void;
+  subdivide: () => boolean;
+  maskAction: (
+    action:
+      | 'invert'
+      | 'clear'
+      | 'fill'
+      | 'blur'
+      | 'sharpen'
+      | 'cavity'
+      | 'height'
+      | 'extrude'
+  ) => void;
+  applyClipPlaneNow: () => number;
+  fillPaintColor: (hex: string) => void;
+  clearPaintColors: () => void;
+  loadCustomTexture: (file: File) => Promise<string>;
+  clearCustomTexture: () => void;
+  importFile: (file: File) => Promise<string>;
+  exportModel: (options: ExportOptions) => { bytes: number; filename: string } | null;
+  exportTexturePNG: (filename: string) => void;
+  captureScreenshotPNG: (filename: string) => void;
+  setCameraPreset: (preset: CameraPresetId) => void;
+  resetSculptView: () => void;
+}
+
+interface StudioViewportProps {
+  mode: StudioMode;
+  brush: BrushSettings;
+  mask: MaskSettings;
+  clipTool: ClipToolId;
+  clipPlane: ClipPlaneState;
+  texture: TextureSettings;
+  lighting: LightingPresetId;
+  showWireframe: boolean;
+  showGrid: boolean;
+  onStatsChange: (stats: MeshStats) => void;
+  onHistoryChange: (history: HistoryState) => void;
+  onNotify: (message: string, kind?: 'info' | 'error') => void;
+  onFileDrop: (file: File) => void;
+}
+
+interface OverlayDrag {
+  kind: 'boxMask' | 'clipLine' | 'clipBox';
+  startX: number;
+  startY: number;
+  curX: number;
+  curY: number;
+}
+
+const MAX_HISTORY = 24;
+
+// Pre-allocated math helpers (zero GC during frequent events / animation)
+const _mouse = new THREE.Vector2();
+const _hitNormalWorld = new THREE.Vector3();
+const _hitLocal = new THREE.Vector3();
+const _normalLocal = new THREE.Vector3();
+const _normalMatrix = new THREE.Matrix3();
+const _quat = new THREE.Quaternion();
+const _upZ = new THREE.Vector3(0, 0, 1);
+const _grabPlane = new THREE.Plane();
+const _grabCur = new THREE.Vector3();
+const _grabDelta = new THREE.Vector3();
+const _camGoalPos = new THREE.Vector3();
+const _camGoalTarget = new THREE.Vector3();
+
+function snapshotMesh(
+  meshData: SculptMeshData,
+  includeTopology = false
+): SculptMeshSnapshot {
+  const pos = meshData.geometry.getAttribute('position').array as Float32Array;
+  const snap: SculptMeshSnapshot = {
+    positions: new Float32Array(pos),
+    masks: new Float32Array(meshData.masks),
+    colors: new Float32Array(meshData.baseColors),
+  };
+  if (includeTopology) {
+    const idx = meshData.geometry.getIndex();
+    const uv = meshData.geometry.getAttribute('uv');
+    snap.indices = idx ? new Uint32Array(idx.array as ArrayLike<number>) : undefined;
+    snap.uvs = uv ? new Float32Array(uv.array as Float32Array) : undefined;
+    snap.name = meshData.name;
+  }
+  return snap;
+}
+
+function getCameraGoal(preset: CameraPresetId): {
+  pos: [number, number, number];
+  target: [number, number, number];
+} {
+  switch (preset) {
+    case 'front':
+      return { pos: [0, 1.15, 4.15], target: [0, 1.02, 0] };
+    case 'right':
+      return { pos: [4.15, 1.15, 0], target: [0, 1.02, 0] };
+    case 'back':
+      return { pos: [0, 1.15, -4.15], target: [0, 1.02, 0] };
+    case 'top':
+      return { pos: [0, 4.65, 0.25], target: [0, 1.0, 0] };
+    case 'perspective':
+    default:
+      return { pos: [2.55, 1.85, 3.25], target: [0, 1.02, 0] };
+  }
+}
+
+export const StudioViewport = forwardRef<
+  StudioViewportHandle,
+  StudioViewportProps
+>(function StudioViewport(props, ref) {
+  const mountRef = useRef<HTMLDivElement>(null);
+  const propsRef = useRef(props);
+  propsRef.current = props;
+
+  const [overlayDrag, setOverlayDrag] = useState<OverlayDrag | null>(null);
+  const [isDragOverFile, setIsDragOverFile] = useState(false);
+  const [contextLost, setContextLost] = useState(false);
+
+  // Mutable Three.js & sculpt state stored in ref to avoid tearing down canvas
+  const stateRef = useRef<{
+    renderer: THREE.WebGLRenderer;
+    scene: THREE.Scene;
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+    raycaster: THREE.Raycaster;
+    sculptMesh: THREE.Mesh;
+    wireOverlay: THREE.LineSegments | THREE.Mesh;
+    material: THREE.MeshPhysicalMaterial;
+    wireMaterial: THREE.MeshBasicMaterial;
+    meshData: SculptMeshData;
+    keyLight: THREE.DirectionalLight;
+    hemiLight: THREE.HemisphereLight;
+    rimLight: THREE.DirectionalLight;
+    floorGroup: THREE.Group;
+    clipGroup: THREE.Group;
+    clipPlaneMesh: THREE.Mesh;
+    clipBorder: THREE.LineSegments;
+    clipThreePlane: THREE.Plane;
+    cursorGroup: THREE.Group;
+    cursorRings: THREE.LineLoop[];
+    bumpTex: THREE.CanvasTexture | null;
+    customTex: THREE.Texture | null;
+    contactShadow: THREE.Mesh;
+    isSoftwareGl: boolean;
+    maxAnisotropy: number;
+    // Render-on-demand scheduling
+    frameId: number;
+    renderBusy: boolean;
+    renderDirty: boolean;
+    requestRender: () => void;
+    // Damped camera transition
+    camAnimating: boolean;
+    lastTime: number;
+    // History stacks
+    undoStack: SculptMeshSnapshot[];
+    redoStack: SculptMeshSnapshot[];
+    // Interaction state
+    activeStroke: boolean;
+    strokeModified: boolean;
+    pendingSnap: SculptMeshSnapshot | null;
+    grabCaches: GrabCache[] | null;
+    grabStartPoint: THREE.Vector3;
+    overlayStart: OverlayDrag | null;
+  } | null>(null);
+
+  const emitStats = () => {
+    const s = stateRef.current;
+    if (!s) return;
+    propsRef.current.onStatsChange(computeMeshStats(s.meshData, 1));
+  };
+
+  const emitHistory = () => {
+    const s = stateRef.current;
+    if (!s) return;
+    propsRef.current.onHistoryChange({
+      canUndo: s.undoStack.length > 0,
+      canRedo: s.redoStack.length > 0,
+      depth: s.undoStack.length,
+    });
+  };
+
+  const pushUndoSnapshot = (snap: SculptMeshSnapshot) => {
+    const s = stateRef.current;
+    if (!s) return;
+    s.undoStack.push(snap);
+    if (s.undoStack.length > MAX_HISTORY) s.undoStack.shift();
+    s.redoStack.length = 0;
+    emitHistory();
+  };
+
+  const applyMeshDataToScene = (
+    nextData: SculptMeshData,
+    preserveTransform = false
+  ) => {
+    const s = stateRef.current;
+    if (!s) return;
+
+    const oldGeo = s.sculptMesh.geometry;
+    s.meshData = nextData;
+    s.sculptMesh.geometry = nextData.geometry;
+    s.wireOverlay.geometry = nextData.geometry;
+    if (!preserveTransform) {
+      s.sculptMesh.position.set(0, 0, 0);
+      s.sculptMesh.rotation.set(0, 0, 0);
+      s.sculptMesh.scale.set(1, 1, 1);
+    }
+    syncDisplayColors(s.meshData, propsRef.current.mask.visible);
+
+    // Update contact shadow size to match model footprint
+    nextData.geometry.computeBoundingBox();
+    const size = new THREE.Vector3();
+    nextData.geometry.boundingBox?.getSize(size);
+    const footprint = Math.max(1.2, Math.max(size.x, size.z) * 1.45);
+    s.contactShadow.scale.set(footprint, footprint, 1);
+
+    if (oldGeo && oldGeo !== nextData.geometry) {
+      oldGeo.dispose();
+    }
+    emitStats();
+    s.requestRender();
+  };
+
+  const restoreSnapshot = (snap: SculptMeshSnapshot) => {
+    const s = stateRef.current;
+    if (!s) return;
+
+    if (snap.indices && snap.uvs) {
+      // Full topology restore (subdivide, import, primitive switch)
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute(
+        'position',
+        new THREE.BufferAttribute(new Float32Array(snap.positions), 3)
+      );
+      geo.setAttribute(
+        'uv',
+        new THREE.BufferAttribute(new Float32Array(snap.uvs), 2)
+      );
+      geo.setIndex(new THREE.BufferAttribute(new Uint32Array(snap.indices), 1));
+      const data = createSculptMeshData(
+        geo,
+        snap.name || s.meshData.name,
+        false,
+        new Float32Array(snap.colors),
+        new Float32Array(snap.masks)
+      );
+      applyMeshDataToScene(data, true);
+    } else if (snap.positions.length === s.meshData.vertexCount * 3) {
+      const posAttr = s.meshData.geometry.getAttribute(
+        'position'
+      ) as THREE.BufferAttribute;
+      (posAttr.array as Float32Array).set(snap.positions);
+      posAttr.needsUpdate = true;
+      s.meshData.masks.set(snap.masks);
+      s.meshData.baseColors.set(snap.colors);
+      syncDisplayColors(s.meshData, propsRef.current.mask.visible);
+      s.meshData.geometry.computeVertexNormals();
+      s.meshData.geometry.computeBoundingBox();
+      s.meshData.geometry.computeBoundingSphere();
+      emitStats();
+      s.requestRender();
+    }
+  };
+
+  const updateClipVisuals = () => {
+    const s = stateRef.current;
+    if (!s) return;
+    const { clipPlane, mode } = propsRef.current;
+    const active = clipPlane.enabled || mode === 'clip';
+    s.clipGroup.visible = clipPlane.enabled;
+
+    if (clipPlane.axis === 'x') {
+      s.clipPlaneMesh.rotation.set(0, Math.PI / 2, 0);
+      s.clipBorder.rotation.set(0, Math.PI / 2, 0);
+      s.clipGroup.position.set(clipPlane.offset, 1.05, 0);
+      s.clipThreePlane.set(
+        new THREE.Vector3(clipPlane.invert ? -1 : 1, 0, 0),
+        clipPlane.invert ? clipPlane.offset : -clipPlane.offset
+      );
+    } else if (clipPlane.axis === 'y') {
+      s.clipPlaneMesh.rotation.set(-Math.PI / 2, 0, 0);
+      s.clipBorder.rotation.set(-Math.PI / 2, 0, 0);
+      s.clipGroup.position.set(0, clipPlane.offset, 0);
+      s.clipThreePlane.set(
+        new THREE.Vector3(0, clipPlane.invert ? -1 : 1, 0),
+        clipPlane.invert ? clipPlane.offset : -clipPlane.offset
+      );
+    } else {
+      s.clipPlaneMesh.rotation.set(0, 0, 0);
+      s.clipBorder.rotation.set(0, 0, 0);
+      s.clipGroup.position.set(0, 1.05, clipPlane.offset);
+      s.clipThreePlane.set(
+        new THREE.Vector3(0, 0, clipPlane.invert ? -1 : 1),
+        clipPlane.invert ? clipPlane.offset : -clipPlane.offset
+      );
+    }
+
+    if (active && clipPlane.enabled && clipPlane.previewCutaway) {
+      s.material.clippingPlanes = [s.clipThreePlane];
+      s.wireMaterial.clippingPlanes = [s.clipThreePlane];
+      s.material.side = THREE.DoubleSide;
+    } else {
+      s.material.clippingPlanes = [];
+      s.wireMaterial.clippingPlanes = [];
+      s.material.side = THREE.FrontSide;
+    }
+    s.material.needsUpdate = true;
+    s.requestRender();
+  };
+
+  // Expose imperative actions to parent studio
+  useImperativeHandle(ref, () => ({
+    undo() {
+      const s = stateRef.current;
+      if (!s || s.undoStack.length === 0) return;
+      const curSnap = snapshotMesh(s.meshData, true);
+      const prev = s.undoStack.pop()!;
+      s.redoStack.push(curSnap);
+      restoreSnapshot(prev);
+      emitHistory();
+    },
+    redo() {
+      const s = stateRef.current;
+      if (!s || s.redoStack.length === 0) return;
+      const curSnap = snapshotMesh(s.meshData, true);
+      const next = s.redoStack.pop()!;
+      s.undoStack.push(curSnap);
+      restoreSnapshot(next);
+      emitHistory();
+    },
+    loadPrimitive(type: PrimitiveType) {
+      const s = stateRef.current;
+      if (!s) return;
+      pushUndoSnapshot(snapshotMesh(s.meshData, true));
+      const data = buildPrimitive(type);
+      applyMeshDataToScene(data);
+      propsRef.current.onNotify(`Loaded ${data.name}`);
+    },
+    subdivide() {
+      const s = stateRef.current;
+      if (!s) return false;
+      const next = subdivideMeshData(s.meshData, 180000);
+      if (!next) {
+        propsRef.current.onNotify(
+          'Maximum subdivision density reached (180k tris).',
+          'error'
+        );
+        return false;
+      }
+      pushUndoSnapshot(snapshotMesh(s.meshData, true));
+      applyMeshDataToScene(next, true);
+      propsRef.current.onNotify(
+        `Subdivided to ${next.triangleCount.toLocaleString()} triangles`
+      );
+      return true;
+    },
+    maskAction(action) {
+      const s = stateRef.current;
+      if (!s) return;
+      pushUndoSnapshot(snapshotMesh(s.meshData, false));
+      const showMask = propsRef.current.mask.visible;
+      switch (action) {
+        case 'invert':
+          invertMask(s.meshData, showMask);
+          break;
+        case 'clear':
+          clearMask(s.meshData, showMask);
+          break;
+        case 'fill':
+          fillMask(s.meshData, showMask);
+          break;
+        case 'blur':
+          blurMask(s.meshData, showMask);
+          break;
+        case 'sharpen':
+          sharpenMask(s.meshData, showMask);
+          break;
+        case 'cavity':
+          maskByCavity(s.meshData, showMask);
+          propsRef.current.onNotify('Masked concave creases');
+          break;
+        case 'height':
+          maskByHeight(s.meshData, showMask);
+          propsRef.current.onNotify('Masked lower base region');
+          break;
+        case 'extrude': {
+          const moved = extrudeMaskedRelief(s.meshData, 0.085, true);
+          if (!moved) {
+            propsRef.current.onNotify('Paint a mask first to extract relief.');
+          } else {
+            propsRef.current.onNotify('Extracted masked relief');
+          }
+          break;
+        }
+      }
+      emitStats();
+      s.requestRender();
+    },
+    applyClipPlaneNow() {
+      const s = stateRef.current;
+      if (!s) return 0;
+      const snap = snapshotMesh(s.meshData, false);
+      const { axis, offset, invert } = propsRef.current.clipPlane;
+      const affected = applyPlaneClip(s.meshData, axis, offset, invert);
+      if (affected > 0) {
+        pushUndoSnapshot(snap);
+        emitStats();
+        s.requestRender();
+        propsRef.current.onNotify(
+          `Clipped ${affected.toLocaleString()} vertices to ${axis.toUpperCase()} plane`
+        );
+      } else {
+        propsRef.current.onNotify('No unmasked vertices intersect the clip side.');
+      }
+      return affected;
+    },
+    fillPaintColor(hex: string) {
+      const s = stateRef.current;
+      if (!s) return;
+      pushUndoSnapshot(snapshotMesh(s.meshData, false));
+      const c = new THREE.Color(hex);
+      const base = s.meshData.baseColors;
+      const masks = s.meshData.masks;
+      for (let i = 0; i < s.meshData.vertexCount; i++) {
+        const u = 1 - masks[i];
+        const i3 = i * 3;
+        base[i3] = THREE.MathUtils.lerp(base[i3], c.r, u);
+        base[i3 + 1] = THREE.MathUtils.lerp(base[i3 + 1], c.g, u);
+        base[i3 + 2] = THREE.MathUtils.lerp(base[i3 + 2], c.b, u);
+      }
+      syncDisplayColors(s.meshData, propsRef.current.mask.visible);
+      s.requestRender();
+      propsRef.current.onNotify('Filled unmasked surface');
+    },
+    clearPaintColors() {
+      const s = stateRef.current;
+      if (!s) return;
+      pushUndoSnapshot(snapshotMesh(s.meshData, false));
+      s.meshData.baseColors.fill(1);
+      syncDisplayColors(s.meshData, propsRef.current.mask.visible);
+      s.requestRender();
+      propsRef.current.onNotify('Reset painted colors');
+    },
+    async loadCustomTexture(file: File) {
+      const s = stateRef.current;
+      if (!s) throw new Error('Viewport unavailable');
+      const url = URL.createObjectURL(file);
+      const loader = new THREE.TextureLoader();
+      const tex = await new Promise<THREE.Texture>((resolve, reject) => {
+        loader.load(url, resolve, undefined, reject);
+      });
+      URL.revokeObjectURL(url);
+
+      tex.colorSpace = THREE.SRGBColorSpace;
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      const rep = propsRef.current.texture.textureScale;
+      tex.repeat.set(rep, rep);
+      tex.anisotropy = s.maxAnisotropy;
+
+      if (!s.meshData.geometry.getAttribute('uv')) {
+        generateSphericalUVs(s.meshData.geometry);
+      }
+      if (s.customTex) s.customTex.dispose();
+      s.customTex = tex;
+      s.material.map = tex;
+      s.material.color.set('#ffffff');
+      s.material.needsUpdate = true;
+      s.requestRender();
+      return file.name;
+    },
+    clearCustomTexture() {
+      const s = stateRef.current;
+      if (!s) return;
+      if (s.customTex) {
+        s.customTex.dispose();
+        s.customTex = null;
+      }
+      s.material.map = null;
+      const preset =
+        MATERIAL_PRESETS.find(
+          (p) => p.id === propsRef.current.texture.materialPreset
+        ) || MATERIAL_PRESETS[0];
+      s.material.color.set(preset.baseColor);
+      s.material.needsUpdate = true;
+      s.requestRender();
+    },
+    async importFile(file: File) {
+      const s = stateRef.current;
+      if (!s) throw new Error('Viewport unavailable');
+      const data = await importMeshFile(file);
+      pushUndoSnapshot(snapshotMesh(s.meshData, true));
+      applyMeshDataToScene(data);
+      const goal = getCameraGoal('perspective');
+      _camGoalPos.set(...goal.pos);
+      _camGoalTarget.set(...goal.target);
+      s.camAnimating = true;
+      s.requestRender();
+      return `${data.name} (${data.triangleCount.toLocaleString()} tris)`;
+    },
+    exportModel(options: ExportOptions) {
+      const s = stateRef.current;
+      if (!s) return null;
+      const preset =
+        MATERIAL_PRESETS.find(
+          (p) => p.id === propsRef.current.texture.materialPreset
+        ) || MATERIAL_PRESETS[0];
+      if (options.format === 'obj') {
+        return exportOBJ(s.meshData, options, preset);
+      }
+      return exportSTL(s.meshData, options);
+    },
+    exportTexturePNG(filename: string) {
+      const s = stateRef.current;
+      if (!s) return;
+      const preset =
+        MATERIAL_PRESETS.find(
+          (p) => p.id === propsRef.current.texture.materialPreset
+        ) || MATERIAL_PRESETS[0];
+      exportVertexColorTexturePNG(s.meshData, preset, filename);
+    },
+    captureScreenshotPNG(filename: string) {
+      const s = stateRef.current;
+      if (!s) return;
+      const prevCursor = s.cursorGroup.visible;
+      const prevClip = s.clipGroup.visible;
+      s.cursorGroup.visible = false;
+      s.clipGroup.visible = false;
+      // Render synchronously right before capturing canvas buffer
+      s.renderer.render(s.scene, s.camera);
+      s.renderer.domElement.toBlob((blob) => {
+        s.cursorGroup.visible = prevCursor;
+        s.clipGroup.visible = prevClip;
+        s.requestRender();
+        if (!blob) return;
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = url;
+        a.download = `${filename.replace(/\.(png|obj|stl)$/i, '') || 'forma-sculpt'}.png`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+      }, 'image/png');
+    },
+    setCameraPreset(preset: CameraPresetId) {
+      const s = stateRef.current;
+      if (!s) return;
+      const goal = getCameraGoal(preset);
+      _camGoalPos.set(...goal.pos);
+      _camGoalTarget.set(...goal.target);
+      s.camAnimating = true;
+      s.requestRender();
+    },
+    resetSculptView() {
+      const s = stateRef.current;
+      if (!s) return;
+      const goal = getCameraGoal('perspective');
+      _camGoalPos.set(...goal.pos);
+      _camGoalTarget.set(...goal.target);
+      s.camAnimating = true;
+      s.requestRender();
+    },
+  }));
+
+  // Initialize Three.js WebGL scene once
+  useEffect(() => {
+    const container = mountRef.current;
+    if (!container) return;
+
+    const isSoftwareGl = (() => {
+      try {
+        const probe = document.createElement('canvas').getContext('webgl2');
+        if (!probe) return true;
+        const ext = probe.getExtension('WEBGL_debug_renderer_info');
+        const param = ext ? ext.UNMASKED_RENDERER_WEBGL : probe.RENDERER;
+        const gpu = String(probe.getParameter(param));
+        probe.getExtension('WEBGL_lose_context')?.loseContext();
+        return /SwiftShader|llvmpipe|softpipe|Software|Basic Render/i.test(gpu);
+      } catch {
+        return true;
+      }
+    })();
+
+    const width = container.clientWidth || window.innerWidth;
+    const height = container.clientHeight || window.innerHeight;
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: !isSoftwareGl,
+      powerPreference: 'high-performance',
+      alpha: true,
+    });
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.localClippingEnabled = true;
+    renderer.setPixelRatio(isSoftwareGl ? 1 : Math.min(window.devicePixelRatio, 2));
+    renderer.setSize(width, height);
+    renderer.shadowMap.enabled = !isSoftwareGl;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.setClearColor(0x16181d, 1);
+
+    container.appendChild(renderer.domElement);
+
+    const onContextLost = (e: Event) => {
+      e.preventDefault();
+      setContextLost(true);
+    };
+    const onContextRestored = () => {
+      setContextLost(false);
+    };
+    renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+    renderer.domElement.addEventListener('webglcontextrestored', onContextRestored);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color('#191c22');
+    scene.fog = new THREE.Fog('#191c22', 9, 22);
+
+    // Studio PMREM reflection environment for realistic metallic/ceramic finishes
+    const pmremGenerator = new THREE.PMREMGenerator(renderer);
+    scene.environment = pmremGenerator.fromScene(new RoomEnvironment(), 0.04).texture;
+    pmremGenerator.dispose();
+
+    const camera = new THREE.PerspectiveCamera(38, width / height, 0.05, 80);
+    camera.position.set(2.55, 1.85, 3.25);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.02, 0);
+    controls.enableDamping = !isSoftwareGl;
+    controls.dampingFactor = 0.08;
+    controls.minDistance = 1.25;
+    controls.maxDistance = 10;
+    controls.maxPolarAngle = Math.PI * 0.56;
+    // Left button is reserved for sculpting on mesh; right/middle always orbit/pan
+    controls.mouseButtons = {
+      LEFT: THREE.MOUSE.ROTATE,
+      MIDDLE: THREE.MOUSE.PAN,
+      RIGHT: THREE.MOUSE.ROTATE,
+    };
+    controls.update();
+
+    // 3-point warm/cool studio lighting rig
+    const hemiLight = new THREE.HemisphereLight('#bfd3f2', '#2f2924', 0.85);
+    scene.add(hemiLight);
+
+    const keyLight = new THREE.DirectionalLight('#ffeedb', 2.1);
+    keyLight.position.set(4.5, 6.2, 4.8);
+    keyLight.castShadow = !isSoftwareGl;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 1;
+    keyLight.shadow.camera.far = 18;
+    const d = 2.6;
+    keyLight.shadow.camera.left = -d;
+    keyLight.shadow.camera.right = d;
+    keyLight.shadow.camera.top = d;
+    keyLight.shadow.camera.bottom = -d;
+    keyLight.shadow.bias = -0.0005;
+    keyLight.shadow.normalBias = 0.025;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight('#9bc0f0', 0.95);
+    rimLight.position.set(-4.2, 3.4, -4.5);
+    scene.add(rimLight);
+
+    // Subtle grounded studio floor, circular turntable ring & contact shadow
+    const floorGroup = new THREE.Group();
+    const grid = new THREE.GridHelper(12, 24, 0x3b4250, 0x242933);
+    grid.position.y = 0;
+    const gridMat = grid.material as THREE.Material | THREE.Material[];
+    const mats = Array.isArray(gridMat) ? gridMat : [gridMat];
+    mats.forEach((m) => {
+      m.transparent = true;
+      m.opacity = 0.55;
+      m.depthWrite = false;
+    });
+    floorGroup.add(grid);
+
+    const plinthRingGeo = new THREE.RingGeometry(1.18, 1.21, 96);
+    plinthRingGeo.rotateX(-Math.PI / 2);
+    const plinthRing = new THREE.Mesh(
+      plinthRingGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.12,
+        depthWrite: false,
+      })
+    );
+    plinthRing.position.y = 0.008;
+    floorGroup.add(plinthRing);
+    scene.add(floorGroup);
+
+    // Soft radial contact shadow plane directly beneath sculpt
+    const shadowTex = createContactShadowTexture();
+    const shadowPlane = new THREE.Mesh(
+      new THREE.PlaneGeometry(1, 1),
+      new THREE.MeshBasicMaterial({
+        map: shadowTex,
+        transparent: true,
+        depthWrite: false,
+        opacity: 0.72,
+      })
+    );
+    shadowPlane.rotation.x = -Math.PI / 2;
+    shadowPlane.position.y = 0.014;
+    shadowPlane.scale.set(2.1, 2.1, 1);
+    scene.add(shadowPlane);
+
+    // Subtle matte studio shadow catcher floor
+    const floorCatcher = new THREE.Mesh(
+      new THREE.CircleGeometry(9, 48),
+      new THREE.ShadowMaterial({ opacity: 0.25 })
+    );
+    floorCatcher.rotation.x = -Math.PI / 2;
+    floorCatcher.position.y = 0.004;
+    floorCatcher.receiveShadow = true;
+    scene.add(floorCatcher);
+
+    // Initial hero sculpt mesh (Classical Bust)
+    const initialData = buildPrimitive('bust');
+    const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+    const initialPreset = MATERIAL_PRESETS[0];
+    const bumpTex = createBumpTexture('clay', maxAnisotropy);
+
+    const material = new THREE.MeshPhysicalMaterial({
+      color: new THREE.Color(initialPreset.baseColor),
+      vertexColors: true,
+      roughness: initialPreset.roughness,
+      metalness: initialPreset.metalness,
+      clearcoat: initialPreset.clearcoat,
+      clearcoatRoughness: initialPreset.clearcoatRoughness,
+      envMapIntensity: initialPreset.envMapIntensity,
+      bumpMap: bumpTex,
+      bumpScale: 0.012,
+    });
+
+    const sculptMesh = new THREE.Mesh(initialData.geometry, material);
+    sculptMesh.castShadow = !isSoftwareGl;
+    sculptMesh.receiveShadow = !isSoftwareGl;
+    scene.add(sculptMesh);
+
+    // Wireframe overlay
+    const wireMaterial = new THREE.MeshBasicMaterial({
+      color: 0xe6eaf0,
+      wireframe: true,
+      transparent: true,
+      opacity: 0.14,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -1,
+      polygonOffsetUnits: -1,
+    });
+    const wireOverlay = new THREE.Mesh(initialData.geometry, wireMaterial);
+    wireOverlay.visible = propsRef.current.showWireframe;
+    scene.add(wireOverlay);
+
+    // Clip plane 3D visualizer
+    const clipGroup = new THREE.Group();
+    clipGroup.visible = false;
+    const clipGeo = new THREE.PlaneGeometry(2.8, 2.8);
+    const clipPlaneMesh = new THREE.Mesh(
+      clipGeo,
+      new THREE.MeshBasicMaterial({
+        color: 0xe06c4d,
+        transparent: true,
+        opacity: 0.14,
+        side: THREE.DoubleSide,
+        depthWrite: false,
+      })
+    );
+    const clipBorder = new THREE.LineSegments(
+      new THREE.EdgesGeometry(clipGeo),
+      new THREE.LineBasicMaterial({ color: 0xe06c4d, transparent: true, opacity: 0.85 })
+    );
+    clipGroup.add(clipPlaneMesh, clipBorder);
+    scene.add(clipGroup);
+
+    // 3D brush cursor rings (primary + up to 7 symmetry mirrors)
+    const cursorGroup = new THREE.Group();
+    cursorGroup.visible = false;
+    const ringPts: THREE.Vector3[] = [];
+    const segs = 48;
+    for (let i = 0; i < segs; i++) {
+      const a = (i / segs) * Math.PI * 2;
+      ringPts.push(new THREE.Vector3(Math.cos(a), Math.sin(a), 0));
+    }
+    const ringGeo = new THREE.BufferGeometry().setFromPoints(ringPts);
+    const cursorRings: THREE.LineLoop[] = [];
+    for (let i = 0; i < 8; i++) {
+      const loop = new THREE.LineLoop(
+        ringGeo,
+        new THREE.LineBasicMaterial({
+          color: i === 0 ? 0xf5f7fa : 0xe06c4d,
+          transparent: true,
+          opacity: i === 0 ? 0.9 : 0.45,
+          depthTest: false,
+          depthWrite: false,
+        })
+      );
+      loop.renderOrder = 20;
+      loop.visible = false;
+      cursorGroup.add(loop);
+      cursorRings.push(loop);
+    }
+    scene.add(cursorGroup);
+
+    if (!isSoftwareGl) {
+      renderer.compile(scene, camera);
+    }
+
+    // Coalesced on-demand renderer with software-WebGL afterDraw fence pacing
+    const afterDraw = (cb: () => void) => {
+      const gl = renderer.getContext() as WebGL2RenderingContext;
+      if (!gl || typeof gl.fenceSync !== 'function') {
+        state.frameId = window.setTimeout(cb, 80);
+        return;
+      }
+      const sync = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
+      gl.flush();
+      const poll = () => {
+        const status = sync && gl.getSyncParameter(sync, gl.SYNC_STATUS);
+        if (status === gl.UNSIGNALED) {
+          state.frameId = window.setTimeout(poll, 5);
+        } else {
+          if (sync) gl.deleteSync(sync);
+          state.frameId = window.setTimeout(cb, 80);
+        }
+      };
+      state.frameId = window.setTimeout(poll, 5);
+    };
+
+    const requestRender = () => {
+      if (state.renderBusy) {
+        state.renderDirty = true;
+        return;
+      }
+      state.renderBusy = true;
+      state.frameId = requestAnimationFrame(() => {
+        state.renderDirty = false;
+        const now = performance.now();
+        const dt = Math.min(0.05, Math.max(0.001, (now - state.lastTime) / 1000));
+        state.lastTime = now;
+
+        let needsFollowup = false;
+        if (state.camAnimating) {
+          const lambda = 9;
+          camera.position.x = THREE.MathUtils.damp(
+            camera.position.x,
+            _camGoalPos.x,
+            lambda,
+            dt
+          );
+          camera.position.y = THREE.MathUtils.damp(
+            camera.position.y,
+            _camGoalPos.y,
+            lambda,
+            dt
+          );
+          camera.position.z = THREE.MathUtils.damp(
+            camera.position.z,
+            _camGoalPos.z,
+            lambda,
+            dt
+          );
+          controls.target.x = THREE.MathUtils.damp(
+            controls.target.x,
+            _camGoalTarget.x,
+            lambda,
+            dt
+          );
+          controls.target.y = THREE.MathUtils.damp(
+            controls.target.y,
+            _camGoalTarget.y,
+            lambda,
+            dt
+          );
+          controls.target.z = THREE.MathUtils.damp(
+            controls.target.z,
+            _camGoalTarget.z,
+            lambda,
+            dt
+          );
+          if (
+            camera.position.distanceTo(_camGoalPos) < 0.01 &&
+            controls.target.distanceTo(_camGoalTarget) < 0.01
+          ) {
+            camera.position.copy(_camGoalPos);
+            controls.target.copy(_camGoalTarget);
+            state.camAnimating = false;
+          } else {
+            needsFollowup = true;
+          }
+        }
+
+        const changed = controls.update();
+        if (changed && !isSoftwareGl && controls.enableDamping) {
+          needsFollowup = true;
+        }
+
+        renderer.render(scene, camera);
+
+        const done = () => {
+          state.renderBusy = false;
+          if (state.renderDirty || needsFollowup) requestRender();
+        };
+        if (isSoftwareGl) afterDraw(done);
+        else done();
+      });
+    };
+
+    const state = {
+      renderer,
+      scene,
+      camera,
+      controls,
+      raycaster: new THREE.Raycaster(),
+      sculptMesh,
+      wireOverlay,
+      material,
+      wireMaterial,
+      meshData: initialData,
+      keyLight,
+      hemiLight,
+      rimLight,
+      floorGroup,
+      clipGroup,
+      clipPlaneMesh,
+      clipBorder,
+      clipThreePlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+      cursorGroup,
+      cursorRings,
+      bumpTex,
+      customTex: null as THREE.Texture | null,
+      contactShadow: shadowPlane,
+      isSoftwareGl,
+      maxAnisotropy,
+      frameId: 0,
+      renderBusy: false,
+      renderDirty: false,
+      requestRender,
+      camAnimating: false,
+      lastTime: performance.now(),
+      undoStack: [] as SculptMeshSnapshot[],
+      redoStack: [] as SculptMeshSnapshot[],
+      activeStroke: false,
+      strokeModified: false,
+      pendingSnap: null as SculptMeshSnapshot | null,
+      grabCaches: null as GrabCache[] | null,
+      grabStartPoint: new THREE.Vector3(),
+      overlayStart: null as OverlayDrag | null,
+    };
+
+    stateRef.current = state;
+
+    const onControlStart = () => {
+      state.camAnimating = false;
+    };
+    const onControlChange = () => {
+      requestRender();
+    };
+    controls.addEventListener('start', onControlStart);
+    controls.addEventListener('change', onControlChange);
+
+    // Update contact shadow size for initial bust
+    initialData.geometry.computeBoundingBox();
+    const initSize = new THREE.Vector3();
+    initialData.geometry.boundingBox?.getSize(initSize);
+    const footprint = Math.max(1.2, Math.max(initSize.x, initSize.z) * 1.45);
+    shadowPlane.scale.set(footprint, footprint, 1);
+
+    emitStats();
+    emitHistory();
+    requestRender();
+
+    // Pointer helpers
+    const updateNdc = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      _mouse.x = ((e.clientX - rect.left) / rect.width) * 2 - 1;
+      _mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
+      return rect;
+    };
+
+    const hitSculpt = () => {
+      state.raycaster.setFromCamera(_mouse, camera);
+      const hits = state.raycaster.intersectObject(state.sculptMesh, false);
+      if (hits.length === 0) return null;
+      return hits[0];
+    };
+
+    const positionCursorRings = (hit: THREE.Intersection | null) => {
+      const p = propsRef.current;
+      const isBrushMode =
+        p.mode === 'sculpt' ||
+        (p.mode === 'mask' && p.mask.tool !== 'boxMask') ||
+        p.mode === 'texture';
+
+      if (!hit || !isBrushMode) {
+        state.cursorGroup.visible = false;
+        requestRender();
+        return;
+      }
+
+      _hitLocal.copy(hit.point);
+      state.sculptMesh.worldToLocal(_hitLocal);
+      if (hit.face) {
+        _normalLocal.copy(hit.face.normal).normalize();
+      } else {
+        _normalLocal.set(0, 1, 0);
+      }
+
+      const sym = p.brush.symmetry;
+      const xs = sym.x ? [1, -1] : [1];
+      const ys = sym.y ? [1, -1] : [1];
+      const zs = sym.z ? [1, -1] : [1];
+
+      let ringIdx = 0;
+      const radius = p.brush.radius;
+      const accentHex =
+        p.mode === 'mask'
+          ? 0x7c8cf8
+          : p.mode === 'texture'
+            ? new THREE.Color(p.texture.paintColor).getHex()
+            : p.brush.invert
+              ? 0x60a5fa
+              : 0xe06c4d;
+
+      for (const sx of xs) {
+        for (const sy of ys) {
+          for (const sz of zs) {
+            if (ringIdx >= state.cursorRings.length) break;
+            const ring = state.cursorRings[ringIdx];
+            ring.visible = true;
+            ring.position
+              .set(_hitLocal.x * sx, _hitLocal.y * sy, _hitLocal.z * sz)
+              .applyMatrix4(state.sculptMesh.matrixWorld);
+            _hitNormalWorld
+              .set(_normalLocal.x * sx, _normalLocal.y * sy, _normalLocal.z * sz)
+              .normalize();
+            _normalMatrix.getNormalMatrix(state.sculptMesh.matrixWorld);
+            _hitNormalWorld.applyMatrix3(_normalMatrix).normalize();
+            _quat.setFromUnitVectors(_upZ, _hitNormalWorld);
+            ring.quaternion.copy(_quat);
+            ring.position.addScaledVector(_hitNormalWorld, 0.008);
+            ring.scale.setScalar(radius);
+            const mat = ring.material as THREE.LineBasicMaterial;
+            mat.color.setHex(ringIdx === 0 ? 0xffffff : accentHex);
+            ringIdx++;
+          }
+        }
+      }
+      for (let i = ringIdx; i < state.cursorRings.length; i++) {
+        state.cursorRings[i].visible = false;
+      }
+      state.cursorGroup.visible = true;
+      requestRender();
+    };
+
+    const applyStrokeAtHit = (
+      hit: THREE.Intersection,
+      shiftKey: boolean,
+      altKey: boolean
+    ) => {
+      const p = propsRef.current;
+      _hitLocal.copy(hit.point);
+      state.sculptMesh.worldToLocal(_hitLocal);
+      if (hit.face) {
+        _normalLocal.copy(hit.face.normal).normalize();
+      } else {
+        _normalLocal.set(0, 1, 0);
+      }
+
+      if (p.mode === 'sculpt') {
+        const activeBrush = shiftKey ? 'smooth' : p.brush.sculptBrush;
+        const inv = altKey ? !p.brush.invert : p.brush.invert;
+        const did = applySculptStroke(
+          state.meshData,
+          activeBrush,
+          _hitLocal,
+          _normalLocal,
+          p.brush.radius,
+          p.brush.strength,
+          inv,
+          p.brush.falloff,
+          p.brush.symmetry
+        );
+        if (did) state.strokeModified = true;
+      } else if (p.mode === 'mask' && p.mask.tool !== 'boxMask') {
+        const erase = p.mask.tool === 'unmaskBrush' ? !altKey : altKey;
+        const did = applyMaskStroke(
+          state.meshData,
+          _hitLocal,
+          p.brush.radius,
+          p.mask.strength,
+          erase,
+          p.brush.falloff,
+          p.brush.symmetry,
+          p.mask.visible
+        );
+        if (did) state.strokeModified = true;
+      } else if (p.mode === 'texture') {
+        const erase = p.texture.paintMode === 'erase' ? !altKey : altKey;
+        const did = applyPaintStroke(
+          state.meshData,
+          _hitLocal,
+          p.brush.radius,
+          p.texture.paintStrength,
+          p.texture.paintColor,
+          erase,
+          p.brush.falloff,
+          p.brush.symmetry,
+          p.mask.visible
+        );
+        if (did) state.strokeModified = true;
+      }
+
+      if (state.strokeModified) requestRender();
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (e.button !== 0) return; // Right/Middle always orbit/pan
+      const rect = updateNdc(e);
+      const p = propsRef.current;
+
+      // Overlay drag modes (Box Mask, Clip Line, Clip Box)
+      if (p.mode === 'mask' && p.mask.tool === 'boxMask') {
+        controls.enabled = false;
+        const drag: OverlayDrag = {
+          kind: 'boxMask',
+          startX: e.clientX - rect.left,
+          startY: e.clientY - rect.top,
+          curX: e.clientX - rect.left,
+          curY: e.clientY - rect.top,
+        };
+        state.overlayStart = drag;
+        setOverlayDrag(drag);
+        return;
+      }
+
+      if (
+        p.mode === 'clip' &&
+        (p.clipTool === 'clipLine' || p.clipTool === 'clipBox')
+      ) {
+        controls.enabled = false;
+        const drag: OverlayDrag = {
+          kind: p.clipTool,
+          startX: e.clientX - rect.left,
+          startY: e.clientY - rect.top,
+          curX: e.clientX - rect.left,
+          curY: e.clientY - rect.top,
+        };
+        state.overlayStart = drag;
+        setOverlayDrag(drag);
+        return;
+      }
+
+      // Brush interaction on mesh
+      const canBrush =
+        p.mode === 'sculpt' ||
+        (p.mode === 'mask' && p.mask.tool !== 'boxMask') ||
+        p.mode === 'texture';
+
+      if (!canBrush) return;
+      const hit = hitSculpt();
+      if (!hit) return; // Clicking empty studio orbits smoothly!
+
+      controls.enabled = false;
+      state.activeStroke = true;
+      state.strokeModified = false;
+      state.pendingSnap = snapshotMesh(state.meshData, false);
+      state.sculptMesh.updateWorldMatrix(true, false);
+
+      if (p.mode === 'sculpt' && p.brush.sculptBrush === 'grab' && !e.shiftKey) {
+        _hitLocal.copy(hit.point);
+        state.sculptMesh.worldToLocal(_hitLocal);
+        state.grabCaches = beginGrabStroke(
+          state.meshData,
+          _hitLocal,
+          p.brush.radius,
+          p.brush.falloff,
+          p.brush.symmetry
+        );
+        state.grabStartPoint.copy(hit.point);
+        const camDir = new THREE.Vector3();
+        camera.getWorldDirection(camDir);
+        _grabPlane.setFromNormalAndCoplanarPoint(camDir.negate(), hit.point);
+      } else {
+        applyStrokeAtHit(hit, e.shiftKey, e.altKey);
+      }
+
+      positionCursorRings(hit);
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      const rect = updateNdc(e);
+
+      if (state.overlayStart) {
+        const updated: OverlayDrag = {
+          ...state.overlayStart,
+          curX: e.clientX - rect.left,
+          curY: e.clientY - rect.top,
+        };
+        state.overlayStart = updated;
+        setOverlayDrag(updated);
+        return;
+      }
+
+      if (state.activeStroke) {
+        if (state.grabCaches) {
+          state.raycaster.setFromCamera(_mouse, camera);
+          if (state.raycaster.ray.intersectPlane(_grabPlane, _grabCur)) {
+            _grabDelta.subVectors(_grabCur, state.grabStartPoint);
+            state.grabStartPoint.copy(_grabCur);
+            const moved = applyGrabStroke(
+              state.meshData,
+              state.grabCaches,
+              _grabDelta,
+              propsRef.current.brush.strength
+            );
+            if (moved) {
+              state.strokeModified = true;
+              requestRender();
+            }
+          }
+          return;
+        }
+        const hit = hitSculpt();
+        if (hit) {
+          applyStrokeAtHit(hit, e.shiftKey, e.altKey);
+          positionCursorRings(hit);
+        } else {
+          state.cursorGroup.visible = false;
+          requestRender();
+        }
+        return;
+      }
+
+      // Passive cursor ring preview (only when not dragging orbit)
+      if (e.buttons === 0) {
+        const hit = hitSculpt();
+        positionCursorRings(hit);
+      }
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+
+      if (state.overlayStart) {
+        const drag = state.overlayStart;
+        state.overlayStart = null;
+        setOverlayDrag(null);
+        controls.enabled = true;
+
+        const sx = (drag.startX / rect.width) * 2 - 1;
+        const sy = -(drag.startY / rect.height) * 2 + 1;
+        const ex = (drag.curX / rect.width) * 2 - 1;
+        const ey = -(drag.curY / rect.height) * 2 + 1;
+
+        const dragDist = Math.hypot(drag.curX - drag.startX, drag.curY - drag.startY);
+        if (dragDist < 8) return;
+
+        state.sculptMesh.updateWorldMatrix(true, false);
+        const snap = snapshotMesh(state.meshData, false);
+
+        if (drag.kind === 'boxMask') {
+          const changed = applyBoxMask(
+            state.meshData,
+            camera,
+            state.sculptMesh.matrixWorld,
+            Math.min(sx, ex),
+            Math.max(sx, ex),
+            Math.min(sy, ey),
+            Math.max(sy, ey),
+            e.altKey,
+            propsRef.current.mask.visible
+          );
+          if (changed) {
+            pushUndoSnapshot(snap);
+            emitStats();
+            requestRender();
+            propsRef.current.onNotify(
+              e.altKey ? 'Cleared box selection mask' : 'Applied box mask'
+            );
+          }
+        } else if (drag.kind === 'clipLine') {
+          const count = applyLineClip(
+            state.meshData,
+            camera,
+            state.sculptMesh.matrixWorld,
+            { x: sx, y: sy },
+            { x: ex, y: ey }
+          );
+          if (count > 0) {
+            pushUndoSnapshot(snap);
+            emitStats();
+            requestRender();
+            propsRef.current.onNotify(`Clipped ${count.toLocaleString()} vertices`);
+          }
+        } else if (drag.kind === 'clipBox') {
+          const count = applyBoxClip(
+            state.meshData,
+            camera,
+            state.sculptMesh.matrixWorld,
+            Math.min(sx, ex),
+            Math.max(sx, ex),
+            Math.min(sy, ey),
+            Math.max(sy, ey)
+          );
+          if (count > 0) {
+            pushUndoSnapshot(snap);
+            emitStats();
+            requestRender();
+            propsRef.current.onNotify(`Trimmed ${count.toLocaleString()} vertices`);
+          }
+        }
+        return;
+      }
+
+      if (state.activeStroke) {
+        if (state.strokeModified && state.pendingSnap) {
+          pushUndoSnapshot(state.pendingSnap);
+          emitStats();
+        }
+        state.activeStroke = false;
+        state.strokeModified = false;
+        state.pendingSnap = null;
+        state.grabCaches = null;
+        controls.enabled = true;
+      }
+    };
+
+    const onPointerLeave = () => {
+      state.cursorGroup.visible = false;
+      requestRender();
+    };
+
+    const onResize = () => {
+      const w = container.clientWidth || window.innerWidth;
+      const h = container.clientHeight || window.innerHeight;
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+      requestRender();
+    };
+
+    renderer.domElement.addEventListener('pointerdown', onPointerDown);
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    renderer.domElement.addEventListener('pointerleave', onPointerLeave);
+    window.addEventListener('resize', onResize);
+
+    return () => {
+      cancelAnimationFrame(state.frameId);
+      clearTimeout(state.frameId);
+      controls.removeEventListener('start', onControlStart);
+      controls.removeEventListener('change', onControlChange);
+      controls.dispose();
+      renderer.domElement.removeEventListener('pointerdown', onPointerDown);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      renderer.domElement.removeEventListener('pointerleave', onPointerLeave);
+      window.removeEventListener('resize', onResize);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
+
+      state.meshData.geometry.dispose();
+      material.dispose();
+      wireMaterial.dispose();
+      ringGeo.dispose();
+      clipGeo.dispose();
+      shadowTex.dispose();
+      if (state.bumpTex) state.bumpTex.dispose();
+      if (state.customTex) state.customTex.dispose();
+      renderer.dispose();
+      if (renderer.domElement.parentNode === container) {
+        container.removeChild(renderer.domElement);
+      }
+      stateRef.current = null;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  // Sync material preset & bump pattern & texture scale
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    const preset =
+      MATERIAL_PRESETS.find((p) => p.id === props.texture.materialPreset) ||
+      MATERIAL_PRESETS[0];
+
+    s.material.color.set(s.customTex ? '#ffffff' : preset.baseColor);
+    s.material.roughness = preset.roughness;
+    s.material.metalness = preset.metalness;
+    s.material.clearcoat = preset.clearcoat;
+    s.material.clearcoatRoughness = preset.clearcoatRoughness;
+    s.material.envMapIntensity = preset.envMapIntensity;
+
+    if (s.customTex) {
+      s.customTex.repeat.set(props.texture.textureScale, props.texture.textureScale);
+    }
+
+    s.material.bumpScale = props.texture.bumpIntensity * 0.04;
+    s.material.needsUpdate = true;
+    s.requestRender();
+  }, [
+    props.texture.materialPreset,
+    props.texture.bumpIntensity,
+    props.texture.textureScale,
+  ]);
+
+  // Rebuild bump texture when pattern changes
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    if (s.bumpTex) {
+      s.bumpTex.dispose();
+      s.bumpTex = null;
+    }
+    const nextBump = createBumpTexture(props.texture.bumpPattern, s.maxAnisotropy);
+    if (nextBump) {
+      nextBump.repeat.set(props.texture.textureScale * 1.5, props.texture.textureScale * 1.5);
+    }
+    s.bumpTex = nextBump;
+    s.material.bumpMap = nextBump;
+    s.material.bumpScale = props.texture.bumpIntensity * 0.04;
+    s.material.needsUpdate = true;
+    s.requestRender();
+  }, [props.texture.bumpPattern, props.texture.textureScale, props.texture.bumpIntensity]);
+
+  // Sync wireframe & grid & mask visibility
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    s.wireOverlay.visible = props.showWireframe;
+    s.floorGroup.visible = props.showGrid;
+    s.requestRender();
+  }, [props.showWireframe, props.showGrid]);
+
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    syncDisplayColors(s.meshData, props.mask.visible);
+    s.requestRender();
+  }, [props.mask.visible]);
+
+  // Sync lighting preset
+  useEffect(() => {
+    const s = stateRef.current;
+    if (!s) return;
+    switch (props.lighting) {
+      case 'warm':
+        s.scene.background = new THREE.Color('#1c1917');
+        (s.scene.fog as THREE.Fog).color.set('#1c1917');
+        s.keyLight.color.set('#ffd9b3');
+        s.keyLight.intensity = 2.4;
+        s.hemiLight.color.set('#f5e1c8');
+        s.hemiLight.groundColor.set('#382b23');
+        s.hemiLight.intensity = 0.72;
+        s.rimLight.color.set('#ffba82');
+        s.rimLight.intensity = 0.85;
+        break;
+      case 'cool':
+        s.scene.background = new THREE.Color('#141922');
+        (s.scene.fog as THREE.Fog).color.set('#141922');
+        s.keyLight.color.set('#eaf2ff');
+        s.keyLight.intensity = 2.05;
+        s.hemiLight.color.set('#a8c7f0');
+        s.hemiLight.groundColor.set('#222833');
+        s.hemiLight.intensity = 0.92;
+        s.rimLight.color.set('#7fb2ff');
+        s.rimLight.intensity = 1.1;
+        break;
+      case 'dramatic':
+        s.scene.background = new THREE.Color('#101114');
+        (s.scene.fog as THREE.Fog).color.set('#101114');
+        s.keyLight.color.set('#fff0de');
+        s.keyLight.intensity = 2.8;
+        s.keyLight.position.set(5.2, 5.0, 2.5);
+        s.hemiLight.color.set('#7a8da6');
+        s.hemiLight.groundColor.set('#141416');
+        s.hemiLight.intensity = 0.38;
+        s.rimLight.color.set('#b8d4ff');
+        s.rimLight.intensity = 1.5;
+        break;
+      case 'studio':
+      default:
+        s.scene.background = new THREE.Color('#191c22');
+        (s.scene.fog as THREE.Fog).color.set('#191c22');
+        s.keyLight.color.set('#ffeedb');
+        s.keyLight.intensity = 2.1;
+        s.keyLight.position.set(4.5, 6.2, 4.8);
+        s.hemiLight.color.set('#bfd3f2');
+        s.hemiLight.groundColor.set('#2f2924');
+        s.hemiLight.intensity = 0.85;
+        s.rimLight.color.set('#9bc0f0');
+        s.rimLight.intensity = 0.95;
+        break;
+    }
+    s.requestRender();
+  }, [props.lighting]);
+
+  // Sync clip plane visualizer and WebGL cutaway preview
+  useEffect(() => {
+    updateClipVisuals();
+  }, [
+    props.mode,
+    props.clipPlane.enabled,
+    props.clipPlane.axis,
+    props.clipPlane.offset,
+    props.clipPlane.invert,
+    props.clipPlane.previewCutaway,
+  ]);
+
+  // Drag-and-drop OBJ/STL files onto viewport
+  const handleDragOver = (e: React.DragEvent) => {
+    e.preventDefault();
+    if (!isDragOverFile) setIsDragOverFile(true);
+  };
+  const handleDragLeave = (e: React.DragEvent) => {
+    if (e.currentTarget === e.target) setIsDragOverFile(false);
+  };
+  const handleDrop = (e: React.DragEvent) => {
+    e.preventDefault();
+    setIsDragOverFile(false);
+    const file = e.dataTransfer.files?.[0];
+    if (file) propsRef.current.onFileDrop(file);
+  };
+
+  // Compute SVG overlay coordinates for active box mask / clip line / clip box
+  const renderDragOverlay = () => {
+    if (!overlayDrag) return null;
+    if (overlayDrag.kind === 'clipLine') {
+      const dx = overlayDrag.curX - overlayDrag.startX;
+      const dy = overlayDrag.curY - overlayDrag.startY;
+      const len = Math.hypot(dx, dy) || 1;
+      const nx = -dy / len;
+      const ny = dx / len;
+      // Compute midpoint and subtle perpendicular arrow indicating clipped side
+      const mx = (overlayDrag.startX + overlayDrag.curX) * 0.5;
+      const my = (overlayDrag.startY + overlayDrag.curY) * 0.5;
+      // Note: screen Y is down while NDC Y is up, so clipped half-space flips sign
+      const sx = nx;
+      const sy = -ny;
+      const arrowX = mx + sx * 28;
+      const arrowY = my + sy * 28;
+
+      return (
+        <svg className="pointer-events-none fixed inset-0 w-full h-full z-20">
+          <line
+            x1={overlayDrag.startX}
+            y1={overlayDrag.startY}
+            x2={overlayDrag.curX}
+            y2={overlayDrag.curY}
+            stroke="#e06c4d"
+            strokeWidth={2}
+            strokeDasharray="6 4"
+          />
+          <line
+            x1={mx}
+            y1={my}
+            x2={arrowX}
+            y2={arrowY}
+            stroke="#e06c4d"
+            strokeWidth={2}
+          />
+          <circle cx={arrowX} cy={arrowY} r={3.5} fill="#e06c4d" />
+          <circle
+            cx={overlayDrag.startX}
+            cy={overlayDrag.startY}
+            r={3.5}
+            fill="#ffffff"
+          />
+          <circle
+            cx={overlayDrag.curX}
+            cy={overlayDrag.curY}
+            r={3.5}
+            fill="#ffffff"
+          />
+        </svg>
+      );
+    }
+
+    const left = Math.min(overlayDrag.startX, overlayDrag.curX);
+    const top = Math.min(overlayDrag.startY, overlayDrag.curY);
+    const w = Math.abs(overlayDrag.curX - overlayDrag.startX);
+    const h = Math.abs(overlayDrag.curY - overlayDrag.startY);
+    const isMask = overlayDrag.kind === 'boxMask';
+
+    return (
+      <div
+        className={`pointer-events-none fixed z-20 border ${
+          isMask
+            ? 'border-[#7c8cf8] bg-[#7c8cf8]/15'
+            : 'border-[#e06c4d] bg-[#e06c4d]/15'
+        }`}
+        style={{ left, top, width: w, height: h }}
+      />
+    );
+  };
+
+  return (
+    <div
+      className="fixed inset-0 w-full h-full overflow-hidden bg-[#191c22]"
+      onDragOver={handleDragOver}
+      onDragLeave={handleDragLeave}
+      onDrop={handleDrop}
+    >
+      {/* Isolated WebGL mount container */}
+      <div
+        ref={mountRef}
+        className={`w-full h-full ${
+          props.mode === 'clip' && props.clipTool !== 'clipPlane'
+            ? 'cursor-crosshair'
+            : props.mode === 'mask' && props.mask.tool === 'boxMask'
+              ? 'cursor-crosshair'
+              : 'cursor-default'
+        }`}
+      />
+
+      {renderDragOverlay()}
+
+      {isDragOverFile && (
+        <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#16181d]/80 border-2 border-dashed border-[#e06c4d]">
+          <div className="text-center">
+            <p className="text-lg font-semibold text-white">Drop OBJ or STL file to import</p>
+            <p className="text-xs text-[#9aa0ab] mt-1">
+              Vertices will be automatically welded and normalized for sculpting
+            </p>
+          </div>
+        </div>
+      )}
+
+      {contextLost && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-[#16181d]">
+          <div className="text-center max-w-sm px-6">
+            <p className="text-base font-semibold text-white">WebGL context interrupted</p>
+            <p className="text-sm text-[#9aa0ab] mt-2">
+              Your graphics driver reset. Reload the page if the viewport does not recover automatically.
+            </p>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+});
