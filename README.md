@@ -1,5 +1,7 @@
 # Forma Sculpt
 
+**[Live Demo → tbagriyanik.github.io/FormaSculpt](https://tbagriyanik.github.io/FormaSculpt/)**
+
 A browser-based 3D sculpting, masking, clipping, and texture painting studio built with **Three.js**, with native **OBJ** and **STL** import and export.
 
 The repository includes a **standalone single-file [`index.html`](index.html)** that runs directly in any modern browser with zero build step, zero npm install, and zero backend required.
@@ -44,7 +46,7 @@ Because [`index.html`](index.html) is a single self-contained HTML file using Th
 3. Under **Build and deployment → Source**, choose **Deploy from a branch**.
 4. Select branch **`main`** and folder **`/ (root)`**, then click **Save**.
 
-Your studio will be live at `https://<username>.github.io/<repo>/`.
+Your studio will be live at **[https://tbagriyanik.github.io/FormaSculpt/](https://tbagriyanik.github.io/FormaSculpt/)**.
 
 ### Option 2: GitHub Actions Workflow
 The included [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) deploys `index.html` and `.nojekyll` automatically with no npm install or compilation step.
