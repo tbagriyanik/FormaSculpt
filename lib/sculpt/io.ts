@@ -1,12 +1,18 @@
 import * as THREE from 'three';
 import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
 import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import {
   createSculptMeshData,
   weldGeometry,
   type SculptMeshData,
 } from './primitives';
+import {
+  buildBlenderPythonScript,
+  parseBlendToGeometry,
+} from './blend';
 import type { ExportOptions, MaterialPresetDef } from './types';
 
 function triggerDownload(blob: Blob, filename: string): void {
@@ -370,10 +376,122 @@ export function exportVertexColorTexturePNG(
 }
 
 /**
- * Imports an external .OBJ or .STL file into a clean, welded, sculpt-ready SculptMeshData.
+ * Exports a native binary glTF 2.0 (.glb) file — recommended lossless format
+ * for Blender 2.8–4.x preserving geometry, normals, UVs, PBR finish, and vertex colors.
+ */
+export async function exportGLB(
+  meshData: SculptMeshData,
+  options: ExportOptions,
+  materialPreset: MaterialPresetDef
+): Promise<{ bytes: number; filename: string }> {
+  const { positions, normals } = prepareExportBuffers(
+    meshData,
+    options.scale,
+    false,
+    options.placeOnPlate
+  );
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.BufferAttribute(normals, 3));
+  const uvAttr = meshData.geometry.getAttribute('uv');
+  if (uvAttr) geo.setAttribute('uv', uvAttr.clone());
+  geo.setAttribute('color', new THREE.BufferAttribute(new Float32Array(meshData.baseColors), 3));
+  const idx = meshData.geometry.getIndex();
+  if (idx) geo.setIndex(idx.clone());
+
+  const mat = new THREE.MeshStandardMaterial({
+    color: new THREE.Color(materialPreset.baseColor),
+    roughness: materialPreset.roughness,
+    metalness: materialPreset.metalness,
+    vertexColors: options.includeVertexColors,
+  });
+  const tempMesh = new THREE.Mesh(geo, mat);
+  const baseName = options.filename.replace(/\.(obj|stl|glb|blend|py)$/i, '') || 'forma-sculpt';
+  tempMesh.name = baseName;
+
+  const exporter = new GLTFExporter();
+  const result = await new Promise<ArrayBuffer>((resolve, reject) => {
+    exporter.parse(
+      tempMesh,
+      (res) => {
+        if (res instanceof ArrayBuffer) resolve(res);
+        else reject(new Error('Expected binary GLB output.'));
+      },
+      (err) => reject(err),
+      { binary: true }
+    );
+  });
+
+  geo.dispose();
+  mat.dispose();
+
+  const blob = new Blob([result], { type: 'model/gltf-binary' });
+  triggerDownload(blob, `${baseName}.glb`);
+  return { bytes: blob.size, filename: `${baseName}.glb` };
+}
+
+/**
+ * Exports a self-contained Blender Python script that recreates the sculpted mesh,
+ * UVs, painted vertex colors, and PBR material inside Blender and saves a native .blend file.
+ */
+export function exportBlendScript(
+  meshData: SculptMeshData,
+  options: ExportOptions,
+  materialPreset: MaterialPresetDef
+): { bytes: number; filename: string } {
+  const baseName = options.filename.replace(/\.(obj|stl|glb|blend|py)$/i, '') || 'forma-sculpt';
+  const script = buildBlenderPythonScript(meshData, materialPreset, baseName, options.scale);
+  const blob = new Blob([script], { type: 'text/x-python;charset=utf-8' });
+  triggerDownload(blob, `${baseName}_to_blend.py`);
+  return { bytes: blob.size, filename: `${baseName}_to_blend.py` };
+}
+
+function mergeGroupMeshes(group: THREE.Object3D, label: string): THREE.BufferGeometry {
+  const geos: THREE.BufferGeometry[] = [];
+  group.traverse((child) => {
+    if ((child as THREE.Mesh).isMesh) {
+      const mesh = child as THREE.Mesh;
+      const g = mesh.geometry.clone();
+      mesh.updateWorldMatrix(true, false);
+      g.applyMatrix4(mesh.matrixWorld);
+      const nonIdx = g.index ? g.toNonIndexed() : g;
+      const clean = new THREE.BufferGeometry();
+      clean.setAttribute('position', nonIdx.getAttribute('position').clone());
+      if (nonIdx.getAttribute('uv')) {
+        clean.setAttribute('uv', nonIdx.getAttribute('uv').clone());
+      }
+      if (nonIdx.getAttribute('color')) {
+        clean.setAttribute('color', nonIdx.getAttribute('color').clone());
+      }
+      geos.push(clean);
+      g.dispose();
+    }
+  });
+
+  if (geos.length === 0) {
+    throw new Error(`No mesh geometry found in ${label} file.`);
+  }
+
+  if (geos.length === 1) return geos[0];
+
+  const allHaveUv = geos.every((g) => Boolean(g.getAttribute('uv')));
+  const allHaveColor = geos.every((g) => Boolean(g.getAttribute('color')));
+  for (const g of geos) {
+    if (!allHaveUv && g.getAttribute('uv')) g.deleteAttribute('uv');
+    if (!allHaveColor && g.getAttribute('color')) g.deleteAttribute('color');
+  }
+  const merged = mergeGeometries(geos, false);
+  geos.forEach((g) => g.dispose());
+  if (!merged) throw new Error(`Could not merge ${label} sub-meshes.`);
+  return merged;
+}
+
+/**
+ * Imports an external .OBJ, .STL, .BLEND, .GLB, or .GLTF file into a clean,
+ * welded, sculpt-ready SculptMeshData.
  */
 export async function importMeshFile(file: File): Promise<SculptMeshData> {
-  const name = file.name.replace(/\.(obj|stl)$/i, '');
+  const name = file.name.replace(/\.(obj|stl|blend|glb|gltf)$/i, '');
   const ext = file.name.split('.').pop()?.toLowerCase();
 
   if (ext === 'stl') {
@@ -387,65 +505,42 @@ export async function importMeshFile(file: File): Promise<SculptMeshData> {
 
   if (ext === 'obj') {
     const text = await file.text();
-    const loader = new OBJLoader();
-    const group = loader.parse(text);
-    const geos: THREE.BufferGeometry[] = [];
-
-    group.traverse((child) => {
-      if ((child as THREE.Mesh).isMesh) {
-        const mesh = child as THREE.Mesh;
-        const g = mesh.geometry.clone();
-        mesh.updateWorldMatrix(true, false);
-        g.applyMatrix4(mesh.matrixWorld);
-        const nonIdx = g.index ? g.toNonIndexed() : g;
-        // Keep only consistent attributes before merging
-        const clean = new THREE.BufferGeometry();
-        clean.setAttribute('position', nonIdx.getAttribute('position').clone());
-        if (nonIdx.getAttribute('uv')) {
-          clean.setAttribute('uv', nonIdx.getAttribute('uv').clone());
-        }
-        if (nonIdx.getAttribute('color')) {
-          clean.setAttribute('color', nonIdx.getAttribute('color').clone());
-        }
-        geos.push(clean);
-        g.dispose();
-      }
-    });
-
-    if (geos.length === 0) {
-      throw new Error('No mesh geometry found in OBJ file.');
-    }
-
-    let merged: THREE.BufferGeometry;
-    if (geos.length === 1) {
-      merged = geos[0];
-    } else {
-      // Ensure UV presence matches across all merged meshes
-      const allHaveUv = geos.every((g) => Boolean(g.getAttribute('uv')));
-      const allHaveColor = geos.every((g) => Boolean(g.getAttribute('color')));
-      for (const g of geos) {
-        if (!allHaveUv && g.getAttribute('uv')) g.deleteAttribute('uv');
-        if (!allHaveColor && g.getAttribute('color')) g.deleteAttribute('color');
-      }
-      const res = mergeGeometries(geos, false);
-      if (!res) throw new Error('Could not merge OBJ sub-meshes.');
-      merged = res;
-      geos.forEach((g) => g.dispose());
-    }
-
+    const group = new OBJLoader().parse(text);
+    const merged = mergeGroupMeshes(group, 'OBJ');
     const welded = weldGeometry(merged, 1e-4);
     merged.dispose();
     return createSculptMeshData(welded, name || 'Imported OBJ', true);
   }
 
-  throw new Error('Unsupported file format. Please import an .OBJ or .STL file.');
+  if (ext === 'blend') {
+    const buffer = await file.arrayBuffer();
+    const { geometry } = await parseBlendToGeometry(buffer);
+    const welded = weldGeometry(geometry, 1e-4);
+    geometry.dispose();
+    return createSculptMeshData(welded, name || 'Imported Blend', true);
+  }
+
+  if (ext === 'glb' || ext === 'gltf') {
+    const buffer = await file.arrayBuffer();
+    const gltf = await new Promise<{ scene: THREE.Group }>((resolve, reject) => {
+      new GLTFLoader().parse(buffer, '', resolve, reject);
+    });
+    const merged = mergeGroupMeshes(gltf.scene, ext.toUpperCase());
+    const welded = weldGeometry(merged, 1e-4);
+    merged.dispose();
+    return createSculptMeshData(welded, name || `Imported ${ext.toUpperCase()}`, true);
+  }
+
+  throw new Error(
+    'Unsupported file format. Please import an .OBJ, .STL, .BLEND, or .GLB file.'
+  );
 }
 
 /** Rough formatted byte size estimate for live export readout. */
 export function estimateFileSize(
   triangleCount: number,
   vertexCount: number,
-  format: 'obj' | 'stl',
+  format: 'obj' | 'stl' | 'glb' | 'blendPy',
   stlBinary: boolean,
   includeNormals: boolean,
   includeUVs: boolean,
@@ -454,9 +549,19 @@ export function estimateFileSize(
   let bytes = 0;
   if (format === 'stl') {
     bytes = stlBinary ? 84 + triangleCount * 50 : triangleCount * 240 + 48;
+  } else if (format === 'glb') {
+    bytes = vertexCount * 44 + triangleCount * 12 + 2048;
+  } else if (format === 'blendPy') {
+    bytes = vertexCount * 68 + triangleCount * 18 + 2500;
   } else {
-    const perVert = 34 + (includeVertexColors ? 22 : 0) + (includeNormals ? 32 : 0) + (includeUVs ? 22 : 0);
-    bytes = vertexCount * perVert + triangleCount * (includeNormals && includeUVs ? 38 : 22);
+    const perVert =
+      34 +
+      (includeVertexColors ? 22 : 0) +
+      (includeNormals ? 32 : 0) +
+      (includeUVs ? 22 : 0);
+    bytes =
+      vertexCount * perVert +
+      triangleCount * (includeNormals && includeUVs ? 38 : 22);
   }
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;

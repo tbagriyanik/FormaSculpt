@@ -18,6 +18,7 @@ import {
   syncDisplayColors,
   type SculptMeshData,
 } from '@/lib/sculpt/primitives';
+import { optimizeMeshData } from '@/lib/sculpt/optimize';
 import {
   applyBoxClip,
   applyBoxMask,
@@ -44,6 +45,8 @@ import {
   createContactShadowTexture,
 } from '@/lib/sculpt/textures';
 import {
+  exportBlendScript,
+  exportGLB,
   exportOBJ,
   exportSTL,
   exportVertexColorTexturePNG,
@@ -71,6 +74,7 @@ export interface StudioViewportHandle {
   redo: () => void;
   loadPrimitive: (type: PrimitiveType) => void;
   subdivide: () => boolean;
+  optimize: (targetRatio: number, preserveMask?: boolean) => { beforeTris: number; afterTris: number } | null;
   maskAction: (
     action:
       | 'invert'
@@ -88,7 +92,7 @@ export interface StudioViewportHandle {
   loadCustomTexture: (file: File) => Promise<string>;
   clearCustomTexture: () => void;
   importFile: (file: File) => Promise<string>;
-  exportModel: (options: ExportOptions) => { bytes: number; filename: string } | null;
+  exportModel: (options: ExportOptions) => Promise<{ bytes: number; filename: string } | null>;
   exportTexturePNG: (filename: string) => void;
   captureScreenshotPNG: (filename: string) => void;
   setCameraPreset: (preset: CameraPresetId) => void;
@@ -423,6 +427,30 @@ export const StudioViewport = forwardRef<
       );
       return true;
     },
+    optimize(targetRatio, preserveMask = true) {
+      const s = stateRef.current;
+      if (!s) return null;
+      const res = optimizeMeshData(s.meshData, {
+        targetRatio,
+        preserveMask,
+        preserveBorders: true,
+        showMask: propsRef.current.mask.visible,
+      });
+      if (!res) {
+        propsRef.current.onNotify(
+          'Mesh is already minimal or cannot reduce further.',
+          'error'
+        );
+        return null;
+      }
+      pushUndoSnapshot(snapshotMesh(s.meshData, true));
+      applyMeshDataToScene(res.meshData, true);
+      const pct = Math.round((1 - res.afterTris / res.beforeTris) * 100);
+      propsRef.current.onNotify(
+        `Optimized ${res.beforeTris.toLocaleString()} → ${res.afterTris.toLocaleString()} tris (−${pct}%)`
+      );
+      return { beforeTris: res.beforeTris, afterTris: res.afterTris };
+    },
     maskAction(action) {
       const s = stateRef.current;
       if (!s) return;
@@ -567,7 +595,7 @@ export const StudioViewport = forwardRef<
       s.requestRender();
       return `${data.name} (${data.triangleCount.toLocaleString()} tris)`;
     },
-    exportModel(options: ExportOptions) {
+    async exportModel(options: ExportOptions) {
       const s = stateRef.current;
       if (!s) return null;
       const preset =
@@ -576,6 +604,12 @@ export const StudioViewport = forwardRef<
         ) || MATERIAL_PRESETS[0];
       if (options.format === 'obj') {
         return exportOBJ(s.meshData, options, preset);
+      }
+      if (options.format === 'glb') {
+        return exportGLB(s.meshData, options, preset);
+      }
+      if (options.format === 'blendPy') {
+        return exportBlendScript(s.meshData, options, preset);
       }
       return exportSTL(s.meshData, options);
     },
@@ -1690,7 +1724,7 @@ export const StudioViewport = forwardRef<
       {isDragOverFile && (
         <div className="pointer-events-none fixed inset-0 z-40 flex items-center justify-center bg-[#16181d]/80 border-2 border-dashed border-[#e06c4d]">
           <div className="text-center">
-            <p className="text-lg font-semibold text-white">Drop OBJ or STL file to import</p>
+            <p className="text-lg font-semibold text-white">Drop OBJ, STL, BLEND, or GLB file to import</p>
             <p className="text-xs text-[#9aa0ab] mt-1">
               Vertices will be automatically welded and normalized for sculpting
             </p>

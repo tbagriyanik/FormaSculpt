@@ -2,13 +2,19 @@
 
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
+  ArrowUpDown,
   Box,
+  Camera,
   Grid3x3,
+  Minimize2,
+  Minus,
+  Plus,
   PlusSquare,
   Redo2,
   RotateCcw,
   Undo2,
   Upload,
+  Waves,
   Waypoints,
 } from 'lucide-react';
 import { TopBar } from './TopBar';
@@ -50,6 +56,11 @@ export function SculptStudio() {
   const [dockCollapsed, setDockCollapsed] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
+  const [optimizeOpen, setOptimizeOpen] = useState(false);
+  const [optimizeRatio, setOptimizeRatio] = useState(0.5);
+  const [optimizeProtectMask, setOptimizeProtectMask] = useState(true);
+  const [camIndex, setCamIndex] = useState(0);
+  const prevBrushRef = useRef<BrushSettings['sculptBrush']>('draw');
   const [showWireframe, setShowWireframe] = useState(false);
   const [showGrid, setShowGrid] = useState(true);
   const [lighting, setLighting] = useState<LightingPresetId>('studio');
@@ -113,7 +124,10 @@ export function SculptStudio() {
   const notify = useCallback((message: string, kind: 'info' | 'error' = 'info') => {
     setToast({ message, kind });
     if (toastTimerRef.current) window.clearTimeout(toastTimerRef.current);
-    toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
+    toastTimerRef.current = window.setTimeout(
+      () => setToast(null),
+      kind === 'error' ? 4200 : 2600
+    );
   }, []);
 
   const handleImportFile = useCallback(
@@ -151,11 +165,18 @@ export function SculptStudio() {
   );
 
   const handleExport = useCallback(
-    (options: ExportOptions) => {
-      const res = viewportRef.current?.exportModel(options);
-      if (res) {
-        const kb = (res.bytes / 1024).toFixed(1);
-        notify(`Exported ${res.filename} (${kb} KB)`);
+    async (options: ExportOptions) => {
+      try {
+        const res = await viewportRef.current?.exportModel(options);
+        if (res) {
+          const kb = (res.bytes / 1024).toFixed(1);
+          notify(`Exported ${res.filename} (${kb} KB)`);
+        }
+      } catch (err) {
+        notify(
+          err instanceof Error ? err.message : 'Export failed.',
+          'error'
+        );
       }
     },
     [notify]
@@ -294,18 +315,21 @@ export function SculptStudio() {
           )}
         </div>
 
-        <div className="flex items-center gap-1.5 pointer-events-auto">
-          <div className="relative">
+        <div className="flex items-center gap-1.5 pointer-events-auto flex-nowrap overflow-x-auto max-w-[calc(100vw-2.5rem)] studio-scroll">
+          <div className="relative shrink-0">
             <button
               type="button"
-              onClick={() => setNewMenuOpen((o) => !o)}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors"
+              onClick={() => {
+                setNewMenuOpen((o) => !o);
+                setOptimizeOpen(false);
+              }}
+              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors touch-manipulation whitespace-nowrap"
             >
               <Box className="w-3.5 h-3.5" /> New
             </button>
 
             {newMenuOpen && (
-              <div className="absolute top-full left-0 mt-1.5 w-44 rounded-lg bg-[#1a1d24] border border-white/[0.12] shadow-xl py-1 z-40">
+              <div className="fixed top-[118px] left-5 w-44 rounded-lg bg-[#1a1d24] border border-white/[0.12] shadow-xl py-1 z-40">
                 {PRIMITIVE_OPTIONS.map((p) => (
                   <button
                     key={p.id}
@@ -314,7 +338,7 @@ export function SculptStudio() {
                       viewportRef.current?.loadPrimitive(p.id);
                       setNewMenuOpen(false);
                     }}
-                    className="w-full text-left px-3 py-1.5 text-[12px] text-[#cfd4dc] hover:text-white hover:bg-white/[0.08] cursor-pointer"
+                    className="w-full text-left px-3 py-2 text-[12px] text-[#cfd4dc] hover:text-white hover:bg-white/[0.08] cursor-pointer touch-manipulation"
                   >
                     {p.label}
                   </button>
@@ -326,7 +350,7 @@ export function SculptStudio() {
           <input
             ref={fileInputRef}
             type="file"
-            accept=".obj,.stl"
+            accept=".obj,.stl,.blend,.glb,.gltf"
             className="hidden"
             onChange={(e) => {
               const f = e.target.files?.[0];
@@ -337,8 +361,8 @@ export function SculptStudio() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors"
-            title="Import OBJ or STL mesh"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors touch-manipulation shrink-0 whitespace-nowrap"
+            title="Import OBJ, STL, BLEND, or GLB mesh"
           >
             <Upload className="w-3.5 h-3.5" /> Import
           </button>
@@ -346,11 +370,94 @@ export function SculptStudio() {
           <button
             type="button"
             onClick={() => viewportRef.current?.subdivide()}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors"
+            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors touch-manipulation shrink-0 whitespace-nowrap"
             title="Subdivide mesh (4× resolution)"
           >
             <PlusSquare className="w-3.5 h-3.5" /> Subdivide
           </button>
+
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => {
+                setOptimizeOpen((o) => !o);
+                setNewMenuOpen(false);
+              }}
+              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[12px] font-medium cursor-pointer transition-colors touch-manipulation whitespace-nowrap ${
+                optimizeOpen
+                  ? 'bg-[#e06c4d] border-[#e06c4d] text-white'
+                  : 'bg-[#1a1d24]/92 border-white/[0.1] text-[#d5d9e0] hover:text-white hover:bg-[#232730]'
+              }`}
+              title="Optimize polygons (QEM decimation)"
+            >
+              <Minimize2 className="w-3.5 h-3.5" /> Optimize
+            </button>
+
+            {optimizeOpen && (
+              <div className="fixed top-[118px] left-5 w-64 rounded-lg bg-[#1a1d24] border border-white/[0.14] shadow-2xl p-3.5 z-40 flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <span className="text-[12px] font-semibold text-white">Optimize Polygons</span>
+                  <span className="text-[11px] font-mono tabular-nums text-[#e06c4d]">
+                    {Math.round(optimizeRatio * 100)}% keep
+                  </span>
+                </div>
+
+                <input
+                  type="range"
+                  min={5}
+                  max={95}
+                  step={5}
+                  value={Math.round(optimizeRatio * 100)}
+                  onChange={(e) => setOptimizeRatio(Number(e.target.value) / 100)}
+                  className="w-full accent-[#e06c4d]"
+                  aria-label="Target polygon percentage"
+                />
+
+                <div className="grid grid-cols-4 gap-1">
+                  {[0.75, 0.5, 0.25, 0.1].map((val) => (
+                    <button
+                      key={val}
+                      type="button"
+                      onClick={() => setOptimizeRatio(val)}
+                      className={`py-1.5 rounded text-[11px] font-mono tabular-nums cursor-pointer touch-manipulation ${
+                        Math.abs(optimizeRatio - val) < 0.01
+                          ? 'bg-white/[0.16] text-white border border-white/[0.2]'
+                          : 'bg-white/[0.04] text-[#9aa0ab] hover:text-white border border-transparent'
+                      }`}
+                    >
+                      {Math.round(val * 100)}%
+                    </button>
+                  ))}
+                </div>
+
+                <p className="text-[11px] font-mono tabular-nums text-[#9aa0ab]">
+                  {stats.triangles.toLocaleString()} → ~
+                  {Math.max(12, Math.floor(stats.triangles * optimizeRatio)).toLocaleString()} tris
+                </p>
+
+                <label className="flex items-center gap-2 text-[12px] text-[#cfd4dc] cursor-pointer">
+                  <input
+                    type="checkbox"
+                    checked={optimizeProtectMask}
+                    onChange={(e) => setOptimizeProtectMask(e.target.checked)}
+                    className="accent-[#e06c4d] w-3.5 h-3.5"
+                  />
+                  Preserve masked areas
+                </label>
+
+                <button
+                  type="button"
+                  onClick={() => {
+                    viewportRef.current?.optimize(optimizeRatio, optimizeProtectMask);
+                    setOptimizeOpen(false);
+                  }}
+                  className="w-full py-2 rounded-md bg-[#e06c4d] hover:bg-[#eb7e60] text-[12px] font-semibold text-white cursor-pointer transition-colors touch-manipulation"
+                >
+                  Apply Optimization
+                </button>
+              </div>
+            )}
+          </div>
         </div>
       </div>
 
@@ -438,6 +545,109 @@ export function SculptStudio() {
             </button>
           ))}
         </div>
+      </div>
+
+      {/* Mobile Touch Shortcuts Rail (replacements for Shift, Alt, [, ], camera cycle) */}
+      <div
+        aria-label="Touch shortcuts"
+        className={`md:hidden fixed right-3 z-20 flex flex-col gap-1.5 p-1 rounded-xl bg-[#1a1d24]/92 border border-white/[0.12] shadow-xl transition-all ${
+          dockCollapsed ? 'bottom-16' : 'bottom-[178px]'
+        }`}
+      >
+        <button
+          type="button"
+          onClick={() => setBrush((b) => ({ ...b, invert: !b.invert }))}
+          aria-label="Toggle invert brush (Add / Carve)"
+          title="Invert / Carve (Alt)"
+          className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center text-[9px] font-semibold cursor-pointer touch-manipulation ${
+            brush.invert
+              ? 'bg-[#e06c4d] text-white'
+              : 'text-[#cfd4dc] hover:bg-white/[0.08]'
+          }`}
+        >
+          <ArrowUpDown className="w-4 h-4" />
+          <span>{brush.invert ? 'Carve' : 'Add'}</span>
+        </button>
+
+        <button
+          type="button"
+          onClick={() => {
+            setMode('sculpt');
+            setBrush((b) => {
+              if (b.sculptBrush === 'smooth') {
+                return { ...b, sculptBrush: prevBrushRef.current || 'draw' };
+              }
+              prevBrushRef.current = b.sculptBrush;
+              return { ...b, sculptBrush: 'smooth' };
+            });
+          }}
+          aria-label="Quick Smooth brush"
+          title="Quick Smooth (Shift)"
+          className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center text-[9px] font-semibold cursor-pointer touch-manipulation ${
+            mode === 'sculpt' && brush.sculptBrush === 'smooth'
+              ? 'bg-[#e06c4d] text-white'
+              : 'text-[#cfd4dc] hover:bg-white/[0.08]'
+          }`}
+        >
+          <Waves className="w-4 h-4" />
+          <span>Smooth</span>
+        </button>
+
+        <div className="h-px bg-white/[0.1] mx-1" />
+
+        <button
+          type="button"
+          onClick={() =>
+            setBrush((b) => ({
+              ...b,
+              radius: Math.min(0.85, +(b.radius + 0.05).toFixed(2)),
+            }))
+          }
+          aria-label="Increase brush size"
+          className="w-10 h-9 rounded-lg flex items-center justify-center text-[#d5d9e0] hover:bg-white/[0.08] active:bg-white/[0.14] cursor-pointer touch-manipulation"
+        >
+          <Plus className="w-4 h-4" />
+        </button>
+        <div className="text-[9px] font-mono text-center text-[#8d94a0] leading-none">
+          {Math.round(brush.radius * 100)}
+        </div>
+        <button
+          type="button"
+          onClick={() =>
+            setBrush((b) => ({
+              ...b,
+              radius: Math.max(0.05, +(b.radius - 0.05).toFixed(2)),
+            }))
+          }
+          aria-label="Decrease brush size"
+          className="w-10 h-9 rounded-lg flex items-center justify-center text-[#d5d9e0] hover:bg-white/[0.08] active:bg-white/[0.14] cursor-pointer touch-manipulation"
+        >
+          <Minus className="w-4 h-4" />
+        </button>
+
+        <div className="h-px bg-white/[0.1] mx-1" />
+
+        <button
+          type="button"
+          onClick={() => {
+            const presets: { id: CameraPresetId; label: string }[] = [
+              { id: 'front', label: 'Front' },
+              { id: 'right', label: 'Side' },
+              { id: 'top', label: 'Top' },
+              { id: 'back', label: 'Back' },
+              { id: 'perspective', label: '3D' },
+            ];
+            const next = (camIndex + 1) % presets.length;
+            setCamIndex(next);
+            viewportRef.current?.setCameraPreset(presets[next].id);
+            notify(`View: ${presets[next].label}`);
+          }}
+          aria-label="Cycle camera angle"
+          className="w-10 h-10 rounded-lg flex flex-col items-center justify-center text-[9px] font-semibold text-[#cfd4dc] hover:bg-white/[0.08] cursor-pointer touch-manipulation"
+        >
+          <Camera className="w-4 h-4" />
+          <span>View</span>
+        </button>
       </div>
 
       {/* Collapsible Bottom Control Dock */}

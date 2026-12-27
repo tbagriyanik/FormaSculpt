@@ -648,6 +648,84 @@
       gap: 10px;
     }
 
+    .modal-grid-3 {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 6px;
+    }
+
+    .opt-popover {
+      display: none;
+      position: fixed;
+      top: 118px;
+      left: 20px;
+      width: 260px;
+      padding: 14px;
+      border-radius: 10px;
+      background: #1a1d24;
+      border: 1px solid rgba(255,255,255,0.14);
+      box-shadow: 0 20px 52px rgba(0,0,0,0.62);
+      z-index: 40;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .opt-popover.open { display: flex; }
+
+    .opt-presets {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 4px;
+    }
+
+    .touch-rail {
+      display: none;
+      position: fixed;
+      right: 12px;
+      bottom: 184px;
+      z-index: 22;
+      flex-direction: column;
+      gap: 6px;
+      padding: 5px;
+      border-radius: 12px;
+      background: rgba(26,29,36,0.92);
+      border: 1px solid rgba(255,255,255,0.12);
+      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
+      transition: bottom 0.18s ease;
+    }
+    .touch-rail.dock-collapsed { bottom: 62px; }
+    .touch-btn {
+      width: 40px;
+      height: 40px;
+      border-radius: 8px;
+      border: none;
+      background: transparent;
+      color: #cfd4dc;
+      font-size: 9px;
+      font-weight: 600;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 2px;
+      cursor: pointer;
+      touch-action: manipulation;
+    }
+    .touch-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .touch-btn.active { background: var(--accent); color: #fff; }
+    .touch-btn.sm { height: 34px; }
+    .touch-val {
+      font-family: var(--font-mono);
+      font-size: 9px;
+      color: #8d94a0;
+      text-align: center;
+      line-height: 1;
+    }
+    .touch-sep { height: 1px; background: rgba(255,255,255,0.1); margin: 0 4px; }
+
+    button, .chip-btn, .tool-btn, .icon-btn, .seg-btn, .sym-btn, .cam-btn {
+      touch-action: manipulation;
+    }
+
     .input-box {
       display: flex;
       align-items: center;
@@ -700,11 +778,17 @@
 
     .hidden { display: none !important; }
 
-    @media (max-width: 640px) {
+    @media (max-width: 720px) {
       .cam-presets { display: none; }
-      .topbar { padding: 0 12px; gap: 12px; }
-      .hud-left { left: 12px; }
+      .touch-rail { display: flex; }
+      .topbar { padding: 0 12px; gap: 10px; }
+      .mode-btn { padding: 6px 9px; font-size: 12px; }
+      .hud-left { left: 12px; max-width: calc(100vw - 24px); }
+      .hud-left .btn-group { flex-wrap: nowrap; overflow-x: auto; max-width: calc(100vw - 24px); scrollbar-width: none; }
+      .hud-left .btn-group::-webkit-scrollbar { display: none; }
       .hud-right { right: 12px; }
+      .opt-popover { left: 12px; width: min(260px, calc(100vw - 24px)); }
+      .dock-shell { padding-bottom: env(safe-area-inset-bottom, 0px); }
     }
   </style>
 </head>
@@ -721,7 +805,7 @@
     <div id="drag-box"></div>
     <div id="file-drop-banner">
       <div>
-        <p style="font-size:18px;font-weight:600;color:#fff;">Drop OBJ or STL file to import</p>
+        <p style="font-size:18px;font-weight:600;color:#fff;">Drop OBJ, STL, BLEND, or GLB file to import</p>
         <p style="font-size:12px;color:#9aa0ab;margin-top:4px;">Vertices will be automatically welded and normalized for sculpting</p>
       </div>
     </div>
@@ -762,9 +846,26 @@
           <button type="button" class="dropdown-item" data-prim="icosahedron">Low-Poly Core</button>
         </div>
       </div>
-      <input type="file" id="import-file-input" accept=".obj,.stl" class="hidden" />
-      <button type="button" class="chip-btn" id="import-btn">Import</button>
-      <button type="button" class="chip-btn" id="subdivide-btn">Subdivide</button>
+      <input type="file" id="import-file-input" accept=".obj,.stl,.blend,.glb,.gltf" class="hidden" />
+      <button type="button" class="chip-btn" id="import-btn" title="Import OBJ, STL, BLEND, or GLB">Import</button>
+      <button type="button" class="chip-btn" id="subdivide-btn" title="Subdivide mesh (4× resolution)">Subdivide</button>
+      <button type="button" class="chip-btn" id="optimize-btn" title="Optimize polygons (QEM decimation)">Optimize</button>
+    </div>
+    <div class="opt-popover" id="optimize-popover" role="dialog" aria-label="Optimize Polygons">
+      <div style="display:flex;justify-content:space-between;align-items:center;">
+        <span style="font-size:12px;font-weight:600;color:#fff;">Optimize Polygons</span>
+        <span class="mono" style="font-size:11px;color:#e06c4d;" id="opt-ratio-label">50% keep</span>
+      </div>
+      <input type="range" class="studio-slider" id="opt-ratio-slider" min="5" max="95" step="5" value="50" style="width:100%;" aria-label="Target polygon percentage" />
+      <div class="opt-presets">
+        <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.75">75%</button>
+        <button type="button" class="tool-btn subtle-active" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.5">50%</button>
+        <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.25">25%</button>
+        <button type="button" class="tool-btn surface" style="justify-content:center;padding:5px 0;font-size:11px;" data-opt-ratio="0.1">10%</button>
+      </div>
+      <p class="mono" style="font-size:11px;color:#9aa0ab;margin:0;" id="opt-preview-text">0 → ~0 tris</p>
+      <label class="check-row"><input type="checkbox" id="opt-protect-mask" checked /> Preserve masked areas</label>
+      <button type="button" class="btn-primary" style="width:100%;justify-content:center;padding:8px;" id="apply-optimize-btn">Apply Optimization</button>
     </div>
   </div>
 
@@ -800,6 +901,31 @@
 
   <!-- Toast -->
   <div id="toast" role="status"></div>
+
+  <!-- Mobile Touch Shortcuts Rail -->
+  <div class="touch-rail" id="touch-rail" aria-label="Touch shortcuts">
+    <button type="button" class="touch-btn" id="touch-invert-btn" title="Invert / Carve (Alt)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5"/><path d="m7 9 5-5 5 5"/></svg>
+      <span id="touch-invert-label">Add</span>
+    </button>
+    <button type="button" class="touch-btn" id="touch-smooth-btn" title="Quick Smooth (Shift)">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6c.6.5 1.2 1 2.5 1C7 7 7 5 9.5 5c2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 12c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/><path d="M2 18c.6.5 1.2 1 2.5 1 2.5 0 2.5-2 5-2 2.6 0 2.4 2 5 2 2.5 0 2.5-2 5-2 1.3 0 1.9.5 2.5 1"/></svg>
+      <span>Smooth</span>
+    </button>
+    <div class="touch-sep"></div>
+    <button type="button" class="touch-btn sm" id="touch-size-up" aria-label="Increase brush size">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>
+    </button>
+    <div class="touch-val" id="touch-size-val">28</div>
+    <button type="button" class="touch-btn sm" id="touch-size-down" aria-label="Decrease brush size">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M5 12h14"/></svg>
+    </button>
+    <div class="touch-sep"></div>
+    <button type="button" class="touch-btn" id="touch-cam-btn" aria-label="Cycle camera angle">
+      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3Z"/><circle cx="12" cy="13" r="3"/></svg>
+      <span>View</span>
+    </button>
+  </div>
 
   <!-- Collapsible Bottom Control Dock -->
   <div class="dock-shell" id="dock-shell">
@@ -979,9 +1105,10 @@
         <button type="button" class="icon-btn" id="close-export-btn" aria-label="Close">&times;</button>
       </div>
       <div class="modal-body">
-        <div class="modal-grid-2" style="padding:4px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.07);">
-          <button type="button" class="tool-btn active" style="justify-content:center;" id="fmt-obj">Wavefront OBJ</button>
-          <button type="button" class="tool-btn" style="justify-content:center;" id="fmt-stl">3D Print STL</button>
+        <div class="modal-grid-3" style="padding:4px;border-radius:8px;background:rgba(255,255,255,0.05);border:1px solid rgba(255,255,255,0.07);">
+          <button type="button" class="tool-btn active" style="justify-content:center;" id="fmt-obj">OBJ</button>
+          <button type="button" class="tool-btn" style="justify-content:center;" id="fmt-stl">STL</button>
+          <button type="button" class="tool-btn" style="justify-content:center;" id="fmt-blender">Blender</button>
         </div>
 
         <label style="display:flex;flex-direction:column;gap:6px;">
@@ -992,7 +1119,7 @@
           </div>
         </label>
 
-        <div style="display:flex;flex-direction:column;gap:6px;">
+        <div id="scale-row" style="display:flex;flex-direction:column;gap:6px;">
           <div style="display:flex;justify-content:space-between;align-items:center;">
             <span style="font-size:12px;font-weight:500;color:#b8bec9;">Scale multiplier</span>
             <span class="mono" style="font-size:11px;color:#8d94a0;" id="export-dims">0 &times; 0 &times; 0 mm</span>
@@ -1022,6 +1149,16 @@
           <label class="check-row"><input type="checkbox" id="opt-plate" checked /> Place base flat on build plate (Z = 0)</label>
         </div>
 
+        <div id="blender-opts" class="hidden" style="display:flex;flex-direction:column;gap:10px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.07);">
+          <div class="modal-grid-2">
+            <button type="button" class="tool-btn subtle-active" style="justify-content:center;" id="blend-glb-btn">GLB Binary</button>
+            <button type="button" class="tool-btn surface" style="justify-content:center;" id="blend-py-btn">.blend Script (.py)</button>
+          </div>
+          <p id="blender-help" style="font-size:12px;line-height:1.5;color:#9aa0ab;margin:0;">
+            Opens directly in Blender 2.8–4.x via File → Import → glTF 2.0 with geometry, normals, UVs, painted vertex colors, and PBR material intact.
+          </p>
+        </div>
+
         <div class="modal-grid-2" style="padding-top:12px;border-top:1px solid rgba(255,255,255,0.07);">
           <button type="button" class="tool-btn surface" style="justify-content:center;" id="export-tex-btn">Texture PNG</button>
           <button type="button" class="tool-btn surface" style="justify-content:center;" id="export-shot-btn">Render Shot</button>
@@ -1040,6 +1177,8 @@
     import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
     import { OBJLoader } from 'three/addons/loaders/OBJLoader.js';
     import { STLLoader } from 'three/addons/loaders/STLLoader.js';
+    import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+    import { GLTFExporter } from 'three/addons/exporters/GLTFExporter.js';
     import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 
     /* ---------- Constants & Presets ---------- */
@@ -1076,8 +1215,12 @@
       grid: true,
       dockCollapsed: false,
       exportFmt: 'obj',
+      blenderMode: 'glb',
       exportScale: 50,
       stlBinary: true,
+      optimizeRatio: 0.5,
+      camIndex: 0,
+      prevBrush: 'draw',
     };
 
     /* ---------- Toast helper ---------- */
@@ -1087,7 +1230,7 @@
       el.textContent = msg;
       el.className = isError ? 'show error' : 'show';
       clearTimeout(toastTimer);
-      toastTimer = setTimeout(() => { el.className = ''; }, 2500);
+      toastTimer = setTimeout(() => { el.className = ''; }, isError ? 4200 : 2600);
     }
 
     /* ---------- Procedural Textures ---------- */
@@ -1968,35 +2111,555 @@
       document.body.appendChild(a); a.click(); document.body.removeChild(a);
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
+    /* ---------- Pure-JS Blender (.blend) SDNA Parser & Generator ---------- */
+    function readAscii(bytes, off, len) {
+      let s = '';
+      for (let i = 0; i < len; i++) { const c = bytes[off + i]; if (!c) break; s += String.fromCharCode(c); }
+      return s;
+    }
+    function readCStr(bytes, off) {
+      let e = off; while (e < bytes.length && bytes[e] !== 0) e++;
+      return { str: readAscii(bytes, off, e - off), next: e + 1 };
+    }
+    function readPtrKey(view, off, ptrSize, le) {
+      if (ptrSize === 8) {
+        const a = view.getUint32(off, le), b = view.getUint32(off + 4, le);
+        if (!a && !b) return '0';
+        return `${le ? b.toString(16) : a.toString(16)}:${le ? a.toString(16) : b.toString(16)}`;
+      }
+      const v = view.getUint32(off, le);
+      return v ? v.toString(16) : '0';
+    }
+    async function unwrapBlend(buf) {
+      const b = new Uint8Array(buf);
+      if (b.length < 12) throw new Error('File is too small to be a valid .blend file.');
+      if (b[0] === 0x28 && b[1] === 0xb5 && b[2] === 0x2f && b[3] === 0xfd) {
+        throw new Error('This .blend uses Zstandard compression. Re-save in Blender with Compress unchecked (or export .glb/.obj/.stl).');
+      }
+      if (b[0] === 0x1f && b[1] === 0x8b) {
+        if (typeof DecompressionStream === 'undefined') throw new Error('Browser cannot decompress gzip .blend. Save uncompressed in Blender or export .glb/.obj.');
+        const stream = new Blob([buf]).stream().pipeThrough(new DecompressionStream('gzip'));
+        return new Response(stream).arrayBuffer();
+      }
+      return buf;
+    }
+    function parseBlendDna(bytes, view, block, ptrSize, le) {
+      let off = block.dataOffset;
+      if (readAscii(bytes, off, 4) !== 'SDNA') throw new Error('Invalid .blend: missing SDNA.');
+      off += 4;
+      if (readAscii(bytes, off, 4) !== 'NAME') throw new Error('Invalid SDNA: missing NAME.');
+      off += 4;
+      const nameCnt = view.getInt32(off, le); off += 4;
+      const names = []; for (let i = 0; i < nameCnt; i++) { const r = readCStr(bytes, off); names.push(r.str); off = r.next; }
+      off = (off + 3) & ~3;
+      if (readAscii(bytes, off, 4) !== 'TYPE') throw new Error('Invalid SDNA: missing TYPE.');
+      off += 4;
+      const typeCnt = view.getInt32(off, le); off += 4;
+      const types = []; for (let i = 0; i < typeCnt; i++) { const r = readCStr(bytes, off); types.push(r.str); off = r.next; }
+      off = (off + 3) & ~3;
+      if (readAscii(bytes, off, 4) !== 'TLEN') throw new Error('Invalid SDNA: missing TLEN.');
+      off += 4;
+      const tlens = []; for (let i = 0; i < typeCnt; i++) { tlens.push(view.getUint16(off, le)); off += 2; }
+      off = (off + 3) & ~3;
+      if (readAscii(bytes, off, 4) !== 'STRC') throw new Error('Invalid SDNA: missing STRC.');
+      off += 4;
+      const strcCnt = view.getInt32(off, le); off += 4;
+      const structs = [];
+      for (let i = 0; i < strcCnt; i++) {
+        const ti = view.getUint16(off, le), fc = view.getUint16(off + 2, le); off += 4;
+        const fieldMap = new Map(); let fOff = 0;
+        for (let f = 0; f < fc; f++) {
+          const fti = view.getUint16(off, le), fni = view.getUint16(off + 2, le); off += 4;
+          const raw = names[fni] || '';
+          const isPtr = raw.includes('*') || raw.includes('(*');
+          let clean = raw.replace(/\*/g, '').replace(/[()]/g, ''), cnt = 1;
+          const br = clean.indexOf('[');
+          if (br !== -1) {
+            const dims = clean.slice(br).match(/\[(\d+)\]/g);
+            if (dims) dims.forEach(d => { const n = parseInt(d.slice(1, -1), 10); if (n > 0) cnt *= n; });
+            clean = clean.slice(0, br);
+          }
+          const sz = (isPtr ? ptrSize : (tlens[fti] || 0)) * cnt;
+          if (!fieldMap.has(clean)) fieldMap.set(clean, { name: clean, offset: fOff, size: sz, isPointer: isPtr });
+          fOff += sz;
+        }
+        structs.push({ type: types[ti] || '', size: tlens[ti] || fOff, fieldMap });
+      }
+      return structs;
+    }
+    function readIntField(view, st, base, name, le) {
+      const f = st.fieldMap.get(name); if (!f || f.isPointer) return 0;
+      const o = base + f.offset;
+      if (f.size === 2) return view.getInt16(o, le);
+      if (f.size === 1) return view.getInt8(o);
+      return view.getInt32(o, le);
+    }
+    function readCdLayers(bytes, view, cdSt, cdOff, blockByPtr, structByName, ptrSize, le) {
+      const lf = cdSt.fieldMap.get('layers'), tot = readIntField(view, cdSt, cdOff, 'totlayer', le);
+      if (!lf || tot <= 0) return [];
+      const lb = blockByPtr.get(readPtrKey(view, cdOff + lf.offset, ptrSize, le));
+      const ls = structByName.get('CustomDataLayer');
+      if (!lb || !ls) return [];
+      const df = ls.fieldMap.get('data'), nf = ls.fieldMap.get('name');
+      if (!df || !nf) return [];
+      const out = [], cnt = Math.min(tot, Math.floor(lb.size / Math.max(1, ls.size)));
+      for (let i = 0; i < cnt; i++) {
+        const lo = lb.dataOffset + i * ls.size;
+        const ptr = readPtrKey(view, lo + df.offset, ptrSize, le);
+        if (ptr !== '0') out.push({ name: readAscii(bytes, lo + nf.offset, nf.size), dataPtr: ptr });
+      }
+      return out;
+    }
+    async function parseBlendToGeometry(rawBuf) {
+      const buf = await unwrapBlend(rawBuf);
+      const bytes = new Uint8Array(buf), view = new DataView(buf);
+      if (readAscii(bytes, 0, 7) !== 'BLENDER') throw new Error('Invalid .blend file: missing BLENDER header.');
+      const ptrSize = String.fromCharCode(bytes[7]) === '-' ? 8 : 4;
+      const le = String.fromCharCode(bytes[8]) === 'v';
+      const ver = readAscii(bytes, 9, 3);
+      const blocks = [], blockByPtr = new Map();
+      let dna = null, off = 12;
+      while (off + 16 + ptrSize <= bytes.length) {
+        const code = readAscii(bytes, off, 4);
+        const size = view.getUint32(off + 4, le);
+        const oldPtr = readPtrKey(view, off + 8, ptrSize, le);
+        const dataOffset = off + 16 + ptrSize;
+        const blk = { code, size, oldPtr, dataOffset };
+        blocks.push(blk);
+        if (oldPtr !== '0') blockByPtr.set(oldPtr, blk);
+        if (code === 'DNA1') dna = blk;
+        if (code === 'ENDB') break;
+        off = dataOffset + size;
+      }
+      if (!dna) throw new Error('Invalid .blend file: missing DNA1 schema block.');
+      const structByName = new Map();
+      parseBlendDna(bytes, view, dna, ptrSize, le).forEach(s => structByName.set(s.type, s));
+      const meshSt = structByName.get('Mesh'), cdSt = structByName.get('CustomData');
+      const mvSt = structByName.get('MVert'), mpSt = structByName.get('MPoly'), mlSt = structByName.get('MLoop');
+      const mfSt = structByName.get('MFace'), obSt = structByName.get('Object');
+      if (!meshSt) throw new Error('Could not find Mesh definition inside this .blend file.');
+
+      const obMats = new Map();
+      if (obSt) {
+        const df = obSt.fieldMap.get('data'), mf = obSt.fieldMap.get('obmat');
+        if (df && mf) blocks.forEach(b => {
+          if (b.code !== 'OB') return;
+          const dp = readPtrKey(view, b.dataOffset + df.offset, ptrSize, le);
+          if (dp === '0') return;
+          const mo = b.dataOffset + mf.offset;
+          if (mo + 64 <= bytes.length) {
+            const arr = new Float32Array(16);
+            for (let i = 0; i < 16; i++) arr[i] = view.getFloat32(mo + i * 4, le);
+            obMats.set(dp, new THREE.Matrix4().fromArray(arr));
+          }
+        });
+      }
+
+      const geos = [];
+      for (const b of blocks) {
+        if (b.code !== 'ME') continue;
+        const mo = b.dataOffset;
+        const totvert = readIntField(view, meshSt, mo, 'totvert', le);
+        let verts = null; const triPos = [];
+        const mvf = meshSt.fieldMap.get('mvert');
+        if (mvf && mvSt && totvert > 0) {
+          const vb = blockByPtr.get(readPtrKey(view, mo + mvf.offset, ptrSize, le));
+          const cf = mvSt.fieldMap.get('co');
+          if (vb && cf) {
+            verts = new Float32Array(totvert * 3);
+            for (let i = 0; i < totvert; i++) {
+              const vo = vb.dataOffset + i * mvSt.size + cf.offset;
+              verts[i*3] = view.getFloat32(vo, le); verts[i*3+1] = view.getFloat32(vo+4, le); verts[i*3+2] = view.getFloat32(vo+8, le);
+            }
+          }
+        }
+        const vdf = meshSt.fieldMap.get('vdata');
+        if (!verts && vdf && cdSt && totvert > 0) {
+          const pl = readCdLayers(bytes, view, cdSt, mo + vdf.offset, blockByPtr, structByName, ptrSize, le).find(l => l.name === 'position');
+          const pb = pl ? blockByPtr.get(pl.dataPtr) : null;
+          if (pb && pb.size >= totvert * 12) {
+            verts = new Float32Array(totvert * 3);
+            for (let i = 0; i < totvert * 3; i++) verts[i] = view.getFloat32(pb.dataOffset + i * 4, le);
+          }
+        }
+        if (!verts || !totvert) continue;
+
+        const totpoly = readIntField(view, meshSt, mo, 'totpoly', le) || readIntField(view, meshSt, mo, 'faces_num', le);
+        const totloop = readIntField(view, meshSt, mo, 'totloop', le) || readIntField(view, meshSt, mo, 'corners_num', le);
+        const mpf = meshSt.fieldMap.get('mpoly'), mlf = meshSt.fieldMap.get('mloop');
+        if (mpf && mlf && mpSt && mlSt && totpoly > 0 && totloop > 0) {
+          const mpb = blockByPtr.get(readPtrKey(view, mo + mpf.offset, ptrSize, le));
+          const mlb = blockByPtr.get(readPtrKey(view, mo + mlf.offset, ptrSize, le));
+          if (mpb && mlb) {
+            const lsf = mpSt.fieldMap.get('loopstart'), tlf = mpSt.fieldMap.get('totloop'), vf = mlSt.fieldMap.get('v');
+            if (lsf && tlf && vf) {
+              for (let p = 0; p < totpoly; p++) {
+                const po = mpb.dataOffset + p * mpSt.size;
+                const s = view.getInt32(po + lsf.offset, le), c = view.getInt32(po + tlf.offset, le);
+                if (c < 3 || s + c > totloop) continue;
+                const v0 = view.getUint32(mlb.dataOffset + s * mlSt.size + vf.offset, le);
+                for (let k = 1; k < c - 1; k++) {
+                  const v1 = view.getUint32(mlb.dataOffset + (s + k) * mlSt.size + vf.offset, le);
+                  const v2 = view.getUint32(mlb.dataOffset + (s + k + 1) * mlSt.size + vf.offset, le);
+                  if (v0 < totvert && v1 < totvert && v2 < totvert) {
+                    triPos.push(verts[v0*3],verts[v0*3+1],verts[v0*3+2], verts[v1*3],verts[v1*3+1],verts[v1*3+2], verts[v2*3],verts[v2*3+1],verts[v2*3+2]);
+                  }
+                }
+              }
+            }
+          }
+        }
+        if (!triPos.length && cdSt && totpoly > 0 && totloop > 0) {
+          const pof = meshSt.fieldMap.get('poly_offset_indices') || meshSt.fieldMap.get('face_offset_indices');
+          const ldf = meshSt.fieldMap.get('ldata');
+          if (pof && ldf) {
+            const pob = blockByPtr.get(readPtrKey(view, mo + pof.offset, ptrSize, le));
+            const cvl = readCdLayers(bytes, view, cdSt, mo + ldf.offset, blockByPtr, structByName, ptrSize, le).find(l => l.name === '.corner_vert');
+            const cvb = cvl ? blockByPtr.get(cvl.dataPtr) : null;
+            if (pob && cvb && pob.size >= (totpoly + 1) * 4 && cvb.size >= totloop * 4) {
+              for (let p = 0; p < totpoly; p++) {
+                const s = view.getInt32(pob.dataOffset + p * 4, le), e = view.getInt32(pob.dataOffset + (p + 1) * 4, le);
+                if (e - s < 3 || e > totloop) continue;
+                const v0 = view.getInt32(cvb.dataOffset + s * 4, le);
+                for (let k = 1; k < e - s - 1; k++) {
+                  const v1 = view.getInt32(cvb.dataOffset + (s + k) * 4, le), v2 = view.getInt32(cvb.dataOffset + (s + k + 1) * 4, le);
+                  if (v0 >= 0 && v1 >= 0 && v2 >= 0 && v0 < totvert && v1 < totvert && v2 < totvert) {
+                    triPos.push(verts[v0*3],verts[v0*3+1],verts[v0*3+2], verts[v1*3],verts[v1*3+1],verts[v1*3+2], verts[v2*3],verts[v2*3+1],verts[v2*3+2]);
+                  }
+                }
+              }
+            }
+          }
+        }
+        const mff = meshSt.fieldMap.get('mface'), totface = readIntField(view, meshSt, mo, 'totface', le);
+        if (!triPos.length && mff && mfSt && totface > 0) {
+          const mfb = blockByPtr.get(readPtrKey(view, mo + mff.offset, ptrSize, le));
+          const f1 = mfSt.fieldMap.get('v1'), f2 = mfSt.fieldMap.get('v2'), f3 = mfSt.fieldMap.get('v3'), f4 = mfSt.fieldMap.get('v4');
+          if (mfb && f1 && f2 && f3 && f4) {
+            for (let i = 0; i < totface; i++) {
+              const fo = mfb.dataOffset + i * mfSt.size;
+              const v1 = view.getUint32(fo + f1.offset, le), v2 = view.getUint32(fo + f2.offset, le);
+              const v3 = view.getUint32(fo + f3.offset, le), v4 = view.getUint32(fo + f4.offset, le);
+              if (v1 < totvert && v2 < totvert && v3 < totvert) {
+                triPos.push(verts[v1*3],verts[v1*3+1],verts[v1*3+2], verts[v2*3],verts[v2*3+1],verts[v2*3+2], verts[v3*3],verts[v3*3+1],verts[v3*3+2]);
+                if (v4 !== 0 && v4 < totvert) triPos.push(verts[v1*3],verts[v1*3+1],verts[v1*3+2], verts[v3*3],verts[v3*3+1],verts[v3*3+2], verts[v4*3],verts[v4*3+1],verts[v4*3+2]);
+              }
+            }
+          }
+        }
+        if (triPos.length < 9) continue;
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(triPos, 3));
+        const mat = obMats.get(b.oldPtr); if (mat) geo.applyMatrix4(mat);
+        geo.rotateX(-Math.PI / 2);
+        geos.push(geo);
+      }
+      if (!geos.length) throw new Error(`No readable mesh found in Blender ${ver[0]}.${ver.slice(1)} file. Try saving uncompressed or exporting .glb/.obj.`);
+      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      if (!merged) throw new Error('Could not merge meshes from .blend file.');
+      if (geos.length > 1) geos.forEach(g => g.dispose());
+      return merged;
+    }
+    function buildBlenderPythonScript(data, preset, filename, scale = 1) {
+      const safe = filename.replace(/\.(blend|py|obj|stl|glb)$/i, '').replace(/[^a-zA-Z0-9_-]/g, '_') || 'forma_sculpt';
+      const pa = data.geometry.getAttribute('position'), uva = data.geometry.getAttribute('uv');
+      const idx = data.geometry.getIndex(), bc = data.baseColors;
+      const verts = [], faces = [], cols = [], uvs = [];
+      for (let i = 0; i < data.vertexCount; i++) {
+        verts.push(`(${(pa.getX(i)*scale).toFixed(5)},${(-pa.getZ(i)*scale).toFixed(5)},${(pa.getY(i)*scale).toFixed(5)})`);
+        cols.push(`(${bc[i*3].toFixed(3)},${bc[i*3+1].toFixed(3)},${bc[i*3+2].toFixed(3)},1.0)`);
+        if (uva) uvs.push(`(${uva.getX(i).toFixed(4)},${uva.getY(i).toFixed(4)})`);
+      }
+      const tris = idx ? idx.count / 3 : data.vertexCount / 3;
+      for (let i = 0; i < tris; i++) {
+        const a = idx ? idx.getX(i*3) : i*3, b = idx ? idx.getX(i*3+1) : i*3+1, c = idx ? idx.getX(i*3+2) : i*3+2;
+        faces.push(`(${a},${b},${c})`);
+      }
+      const pc = new THREE.Color(preset.baseColor);
+      return `"""\nForma Sculpt -> Native Blender (.blend) Generator\nRun: blender --background --python ${safe}_to_blend.py\n"""\nimport os, bpy\nNAME = "${safe}"\nVERTS = [${verts.join(',')}]\nFACES = [${faces.join(',')}]\nVERTEX_COLORS = [${cols.join(',')}]\nUVS = [${uvs.join(',')}]\nbpy.ops.wm.read_factory_settings(use_empty=True)\nmesh = bpy.data.meshes.new(NAME)\nmesh.from_pydata(VERTS, [], FACES)\nmesh.update()\nmesh.polygons.foreach_set("use_smooth", [True] * len(mesh.polygons))\nif hasattr(mesh, "color_attributes"):\n    ca = mesh.color_attributes.new(name="Color", type="FLOAT_COLOR", domain="POINT")\n    ca.data.foreach_set("color", [c for rgba in VERTEX_COLORS for c in rgba])\nif UVS and len(UVS) == len(VERTS):\n    uvl = mesh.uv_layers.new(name="UVMap")\n    for poly in mesh.polygons:\n        for li in poly.loop_indices:\n            uvl.data[li].uv = UVS[mesh.loops[li].vertex_index]\nobj = bpy.data.objects.new(NAME, mesh)\nbpy.context.collection.objects.link(obj)\nbpy.context.view_layer.objects.active = obj\nobj.select_set(True)\nmat = bpy.data.materials.new(name="${preset.label}")\nmat.use_nodes = True\nbsdf = mat.node_tree.nodes.get("Principled BSDF")\nif bsdf:\n    bsdf.inputs["Base Color"].default_value = (${pc.r.toFixed(4)}, ${pc.g.toFixed(4)}, ${pc.b.toFixed(4)}, 1.0)\n    bsdf.inputs["Roughness"].default_value = ${preset.roughness}\n    bsdf.inputs["Metallic"].default_value = ${preset.metalness}\n    if hasattr(mesh, "color_attributes"):\n        an = mat.node_tree.nodes.new("ShaderNodeVertexColor"); an.layer_name = "Color"\n        mx = mat.node_tree.nodes.new("ShaderNodeMix"); mx.data_type = "RGBA"; mx.blend_type = "MULTIPLY"\n        mx.inputs[0].default_value = 1.0\n        mx.inputs[6].default_value = (${pc.r.toFixed(4)}, ${pc.g.toFixed(4)}, ${pc.b.toFixed(4)}, 1.0)\n        mat.node_tree.links.new(an.outputs["Color"], mx.inputs[7])\n        mat.node_tree.links.new(mx.outputs[2], bsdf.inputs["Base Color"])\nobj.data.materials.append(mat)\nout_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), f"{NAME}.blend")\nbpy.ops.wm.save_as_mainfile(filepath=out_path)\nprint(f"Saved native Blender file: {out_path}")\n`;
+    }
+
+    /* ---------- Garland-Heckbert QEM Polygon Optimizer ---------- */
+    class EdgeHeap {
+      constructor() { this.c = []; this.a = []; this.b = []; this.va = []; this.vb = []; }
+      get size() { return this.c.length; }
+      push(cost, u, v, vu, vv) {
+        let i = this.c.length;
+        this.c.push(cost); this.a.push(u); this.b.push(v); this.va.push(vu); this.vb.push(vv);
+        while (i > 0) { const p = (i - 1) >> 1; if (this.c[i] >= this.c[p]) break; this.sw(i, p); i = p; }
+      }
+      pop() {
+        const n = this.c.length; if (!n) return null;
+        const out = { c: this.c[0], a: this.a[0], b: this.b[0], va: this.va[0], vb: this.vb[0] };
+        const l = n - 1;
+        if (l > 0) { this.c[0]=this.c[l]; this.a[0]=this.a[l]; this.b[0]=this.b[l]; this.va[0]=this.va[l]; this.vb[0]=this.vb[l]; }
+        this.c.pop(); this.a.pop(); this.b.pop(); this.va.pop(); this.vb.pop();
+        let i = 0; const m = this.c.length;
+        while (true) {
+          const lt = (i << 1) + 1, rt = lt + 1; let s = i;
+          if (lt < m && this.c[lt] < this.c[s]) s = lt;
+          if (rt < m && this.c[rt] < this.c[s]) s = rt;
+          if (s === i) break; this.sw(i, s); i = s;
+        }
+        return out;
+      }
+      sw(i, j) {
+        let t = this.c[i]; this.c[i]=this.c[j]; this.c[j]=t;
+        t=this.a[i]; this.a[i]=this.a[j]; this.a[j]=t;
+        t=this.b[i]; this.b[i]=this.b[j]; this.b[j]=t;
+        t=this.va[i]; this.va[i]=this.va[j]; this.va[j]=t;
+        t=this.vb[i]; this.vb[i]=this.vb[j]; this.vb[j]=t;
+      }
+    }
+    function addQuad(Q, v, a, b, c, d, w) {
+      const o = v * 10;
+      Q[o]+=a*a*w; Q[o+1]+=a*b*w; Q[o+2]+=a*c*w; Q[o+3]+=a*d*w;
+      Q[o+4]+=b*b*w; Q[o+5]+=b*c*w; Q[o+6]+=b*d*w; Q[o+7]+=c*c*w; Q[o+8]+=c*d*w; Q[o+9]+=d*d*w;
+    }
+    function evalQuad(q0,q1,q2,q3,q4,q5,q6,q7,q8,q9,x,y,z) {
+      return q0*x*x + 2*q1*x*y + 2*q2*x*z + 2*q3*x + q4*y*y + 2*q5*y*z + 2*q6*y + q7*z*z + 2*q8*z + q9;
+    }
+    function calcCollapse(Q, pos, masks, border, u, v, protectMask) {
+      const ou = u*10, ov = v*10;
+      const q0=Q[ou]+Q[ov], q1=Q[ou+1]+Q[ov+1], q2=Q[ou+2]+Q[ov+2], q3=Q[ou+3]+Q[ov+3];
+      const q4=Q[ou+4]+Q[ov+4], q5=Q[ou+5]+Q[ov+5], q6=Q[ou+6]+Q[ov+6], q7=Q[ou+7]+Q[ov+7], q8=Q[ou+8]+Q[ov+8], q9=Q[ou+9]+Q[ov+9];
+      const ux=pos[u*3], uy=pos[u*3+1], uz=pos[u*3+2], vx=pos[v*3], vy=pos[v*3+1], vz=pos[v*3+2];
+      const mx=(ux+vx)*0.5, my=(uy+vy)*0.5, mz=(uz+vz)*0.5;
+      const cu=evalQuad(q0,q1,q2,q3,q4,q5,q6,q7,q8,q9,ux,uy,uz);
+      const cv=evalQuad(q0,q1,q2,q3,q4,q5,q6,q7,q8,q9,vx,vy,vz);
+      const cm=evalQuad(q0,q1,q2,q3,q4,q5,q6,q7,q8,q9,mx,my,mz);
+      let bc=cm, bx=mx, by=my, bz=mz, bt=0.5;
+      if (cu < bc) { bc=cu; bx=ux; by=uy; bz=uz; bt=0; }
+      if (cv < bc) { bc=cv; bx=vx; by=vy; bz=vz; bt=1; }
+      const det = q0*(q4*q7-q5*q5) - q1*(q1*q7-q5*q2) + q2*(q1*q5-q4*q2);
+      const el2 = (vx-ux)*(vx-ux)+(vy-uy)*(vy-uy)+(vz-uz)*(vz-uz);
+      if (Math.abs(det) > 1e-10) {
+        const id = 1/det;
+        const sx = -id*(q3*(q4*q7-q5*q5)-q1*(q6*q7-q5*q8)+q2*(q6*q5-q4*q8));
+        const sy = -id*(q0*(q6*q7-q5*q8)-q3*(q1*q7-q5*q2)+q2*(q1*q8-q6*q2));
+        const sz = -id*(q0*(q4*q8-q5*q6)-q1*(q1*q8-q2*q6)+q3*(q1*q5-q2*q4));
+        if (isFinite(sx) && isFinite(sy) && isFinite(sz) && (sx-mx)*(sx-mx)+(sy-my)*(sy-my)+(sz-mz)*(sz-mz) <= el2*0.75+1e-8) {
+          const cs = evalQuad(q0,q1,q2,q3,q4,q5,q6,q7,q8,q9,sx,sy,sz);
+          if (cs < bc) { bc=cs; bx=sx; by=sy; bz=sz; if (el2 > 1e-12) bt = Math.max(0, Math.min(1, ((sx-ux)*(vx-ux)+(sy-uy)*(vy-uy)+(sz-uz)*(vz-uz))/el2)); }
+        }
+      }
+      let pen = 1;
+      if (border[u] || border[v]) {
+        pen *= 40;
+        if (border[u] && !border[v]) { bx=ux; by=uy; bz=uz; bt=0; }
+        else if (border[v] && !border[u]) { bx=vx; by=vy; bz=vz; bt=1; }
+      }
+      if (protectMask) {
+        const mm = Math.max(masks[u], masks[v]);
+        if (mm > 0.02) {
+          pen *= 1 + mm * 60;
+          if (masks[u] > masks[v] + 0.1) { bx=ux; by=uy; bz=uz; bt=0; }
+          else if (masks[v] > masks[u] + 0.1) { bx=vx; by=vy; bz=vz; bt=1; }
+        }
+      }
+      return [Math.max(0, bc) * pen + el2 * 1e-7, bx, by, bz, bt];
+    }
+    function optimizeMeshData(src, ratio, protectMask) {
+      const r = Math.max(0.05, Math.min(0.95, ratio));
+      const pa = src.geometry.getAttribute('position'), uva = src.geometry.getAttribute('uv'), idx = src.geometry.getIndex();
+      if (!pa) return null;
+      const vCnt = src.vertexCount, tCnt = idx ? Math.floor(idx.count/3) : Math.floor(vCnt/3);
+      if (tCnt < 16) return null;
+      const target = Math.max(12, Math.floor(tCnt * r));
+      if (target >= tCnt - 2) return null;
+
+      const pos = new Float64Array(vCnt*3), uv = new Float32Array(vCnt*2);
+      const cols = new Float32Array(src.baseColors), masks = new Float32Array(src.masks);
+      for (let i = 0; i < vCnt; i++) {
+        pos[i*3]=pa.getX(i); pos[i*3+1]=pa.getY(i); pos[i*3+2]=pa.getZ(i);
+        if (uva) { uv[i*2]=uva.getX(i); uv[i*2+1]=uva.getY(i); }
+      }
+      const tris = new Int32Array(tCnt*3);
+      for (let i = 0; i < tCnt*3; i++) tris[i] = idx ? idx.getX(i) : i;
+      const triAlive = new Uint8Array(tCnt), vAlive = new Uint8Array(vCnt).fill(1), vVer = new Int32Array(vCnt);
+      const vTris = Array.from({ length: vCnt }, () => []), Q = new Float64Array(vCnt*10), edgeMap = new Map();
+      let alive = 0;
+      for (let t = 0; t < tCnt; t++) {
+        const a=tris[t*3], b=tris[t*3+1], c=tris[t*3+2];
+        if (a===b || b===c || a===c) continue;
+        const ax=pos[a*3], ay=pos[a*3+1], az=pos[a*3+2];
+        const e1x=pos[b*3]-ax, e1y=pos[b*3+1]-ay, e1z=pos[b*3+2]-az;
+        const e2x=pos[c*3]-ax, e2y=pos[c*3+1]-ay, e2z=pos[c*3+2]-az;
+        const nx=e1y*e2z-e1z*e2y, ny=e1z*e2x-e1x*e2z, nz=e1x*e2y-e1y*e2x;
+        const da=Math.hypot(nx,ny,nz); if (da < 1e-12) continue;
+        triAlive[t]=1; alive++; vTris[a].push(t); vTris[b].push(t); vTris[c].push(t);
+        const il=1/da, qa=nx*il, qb=ny*il, qc=nz*il, qd=-(qa*ax+qb*ay+qc*az), w=Math.max(da*0.5, 1e-8);
+        addQuad(Q,a,qa,qb,qc,qd,w); addQuad(Q,b,qa,qb,qc,qd,w); addQuad(Q,c,qa,qb,qc,qd,w);
+        const ps = [[a,b],[b,c],[c,a]];
+        for (let k=0;k<3;k++) {
+          const u=Math.min(ps[k][0],ps[k][1]), v=Math.max(ps[k][0],ps[k][1]), key=`${u}_${v}`;
+          const ex=edgeMap.get(key); if (ex) ex.count++; else edgeMap.set(key, { u, v, count: 1, tri: t });
+        }
+      }
+      const border = new Uint8Array(vCnt), heap = new EdgeHeap();
+      edgeMap.forEach(e => {
+        if (e.count === 1) {
+          border[e.u]=1; border[e.v]=1;
+          const t=e.tri, a=tris[t*3], b=tris[t*3+1], c=tris[t*3+2];
+          const tnx=(pos[b*3+1]-pos[a*3+1])*(pos[c*3+2]-pos[a*3+2])-(pos[b*3+2]-pos[a*3+2])*(pos[c*3+1]-pos[a*3+1]);
+          const tny=(pos[b*3+2]-pos[a*3+2])*(pos[c*3]-pos[a*3])-(pos[b*3]-pos[a*3])*(pos[c*3+2]-pos[a*3+2]);
+          const tnz=(pos[b*3]-pos[a*3])*(pos[c*3+1]-pos[a*3+1])-(pos[b*3+1]-pos[a*3+1])*(pos[c*3]-pos[a*3]);
+          const ex=pos[e.v*3]-pos[e.u*3], ey=pos[e.v*3+1]-pos[e.u*3+1], ez=pos[e.v*3+2]-pos[e.u*3+2];
+          const bnx=ey*tnz-ez*tny, bny=ez*tnx-ex*tnz, bnz=ex*tny-ey*tnx, bl=Math.hypot(bnx,bny,bnz);
+          if (bl > 1e-10) {
+            const qa=bnx/bl, qb=bny/bl, qc=bnz/bl, qd=-(qa*pos[e.u*3]+qb*pos[e.u*3+1]+qc*pos[e.u*3+2]), bw=Math.hypot(ex,ey,ez)*10;
+            addQuad(Q,e.u,qa,qb,qc,qd,bw); addQuad(Q,e.v,qa,qb,qc,qd,bw);
+          }
+        }
+      });
+      edgeMap.forEach(e => { const [cost] = calcCollapse(Q,pos,masks,border,e.u,e.v,protectMask); heap.push(cost,e.u,e.v,0,0); });
+      const nA = new Set(), nB = new Set(), nS = new Set(), chk = [];
+      let iter = 0, maxIter = tCnt * 6;
+      while (alive > target && heap.size > 0 && iter++ < maxIter) {
+        const it = heap.pop(); if (!it) break;
+        const { a: u, b: v, va, vb } = it;
+        if (!vAlive[u] || !vAlive[v] || u === v || vVer[u] !== va || vVer[v] !== vb) continue;
+        const uT = vTris[u], vT = vTris[v]; if (!uT.length || !vT.length) continue;
+        nA.clear(); nB.clear(); let shF = 0;
+        for (let i=0;i<uT.length;i++) {
+          const t=uT[i]; if (!triAlive[t]) continue;
+          const i0=tris[t*3], i1=tris[t*3+1], i2=tris[t*3+2];
+          if (i0===v||i1===v||i2===v) { shF++; continue; }
+          if (i0!==u) nA.add(i0); if (i1!==u) nA.add(i1); if (i2!==u) nA.add(i2);
+        }
+        if (!shF || shF > 2) continue;
+        let shN = 0;
+        for (let i=0;i<vT.length;i++) {
+          const t=vT[i]; if (!triAlive[t]) continue;
+          const i0=tris[t*3], i1=tris[t*3+1], i2=tris[t*3+2];
+          if (i0===u||i1===u||i2===u) continue;
+          if (i0!==v && !nB.has(i0)) { nB.add(i0); if (nA.has(i0)) shN++; }
+          if (i1!==v && !nB.has(i1)) { nB.add(i1); if (nA.has(i1)) shN++; }
+          if (i2!==v && !nB.has(i2)) { nB.add(i2); if (nA.has(i2)) shN++; }
+        }
+        if (shF === 2 && shN !== 2) continue;
+        if (shF === 1 && shN > 0) continue;
+        const [, nx, ny, nz, bt] = calcCollapse(Q,pos,masks,border,u,v,protectMask);
+        chk.length = 0;
+        for (let i=0;i<uT.length;i++) if (triAlive[uT[i]]) chk.push(uT[i]);
+        for (let i=0;i<vT.length;i++) { const t=vT[i]; if (triAlive[t] && tris[t*3]!==u && tris[t*3+1]!==u && tris[t*3+2]!==u) chk.push(t); }
+        let flip = false;
+        for (let i=0;i<chk.length;i++) {
+          const t=chk[i], i0=tris[t*3], i1=tris[t*3+1], i2=tris[t*3+2];
+          if ((i0===u||i1===u||i2===u) && (i0===v||i1===v||i2===v)) continue;
+          const ox0=pos[i0*3],oy0=pos[i0*3+1],oz0=pos[i0*3+2], ox1=pos[i1*3],oy1=pos[i1*3+1],oz1=pos[i1*3+2], ox2=pos[i2*3],oy2=pos[i2*3+1],oz2=pos[i2*3+2];
+          const onx=(oy1-oy0)*(oz2-oz0)-(oz1-oz0)*(oy2-oy0), ony=(oz1-oz0)*(ox2-ox0)-(ox1-ox0)*(oz2-oz0), onz=(ox1-ox0)*(oy2-oy0)-(oy1-oy0)*(ox2-ox0);
+          const ol=Math.hypot(onx,ony,onz); if (ol < 1e-12) continue;
+          const px0=(i0===u||i0===v)?nx:ox0, py0=(i0===u||i0===v)?ny:oy0, pz0=(i0===u||i0===v)?nz:oz0;
+          const px1=(i1===u||i1===v)?nx:ox1, py1=(i1===u||i1===v)?ny:oy1, pz1=(i1===u||i1===v)?nz:oz1;
+          const px2=(i2===u||i2===v)?nx:ox2, py2=(i2===u||i2===v)?ny:oy2, pz2=(i2===u||i2===v)?nz:oz2;
+          const nnx=(py1-py0)*(pz2-pz0)-(pz1-pz0)*(py2-py0), nny=(pz1-pz0)*(px2-px0)-(px1-px0)*(pz2-pz0), nnz=(px1-px0)*(py2-py0)-(py1-py0)*(px2-px0);
+          const nl=Math.hypot(nnx,nny,nnz);
+          if (nl < 1e-12 || (onx*nnx+ony*nny+onz*nnz)/(ol*nl) < 0.2) { flip = true; break; }
+        }
+        if (flip) continue;
+        pos[u*3]=nx; pos[u*3+1]=ny; pos[u*3+2]=nz;
+        const wA=1-bt;
+        uv[u*2]=uv[u*2]*wA+uv[v*2]*bt; uv[u*2+1]=uv[u*2+1]*wA+uv[v*2+1]*bt;
+        cols[u*3]=cols[u*3]*wA+cols[v*3]*bt; cols[u*3+1]=cols[u*3+1]*wA+cols[v*3+1]*bt; cols[u*3+2]=cols[u*3+2]*wA+cols[v*3+2]*bt;
+        masks[u]=masks[u]*wA+masks[v]*bt; if (border[v]) border[u]=1;
+        for (let k=0;k<10;k++) Q[u*10+k]+=Q[v*10+k];
+        vAlive[v]=0; vVer[u]++; vVer[v]++;
+        const mt=[];
+        for (let i=0;i<uT.length;i++) {
+          const t=uT[i]; if (!triAlive[t]) continue;
+          if (tris[t*3]===v||tris[t*3+1]===v||tris[t*3+2]===v) { triAlive[t]=0; alive--; } else mt.push(t);
+        }
+        for (let i=0;i<vT.length;i++) {
+          const t=vT[i]; if (!triAlive[t]) continue;
+          if (tris[t*3]===v) tris[t*3]=u; if (tris[t*3+1]===v) tris[t*3+1]=u; if (tris[t*3+2]===v) tris[t*3+2]=u;
+          if (tris[t*3]===tris[t*3+1]||tris[t*3+1]===tris[t*3+2]||tris[t*3]===tris[t*3+2]) { triAlive[t]=0; alive--; } else mt.push(t);
+        }
+        vTris[u]=mt; vTris[v]=[];
+        nS.clear();
+        for (let i=0;i<mt.length;i++) {
+          const t=mt[i];
+          if (tris[t*3]!==u && vAlive[tris[t*3]]) nS.add(tris[t*3]);
+          if (tris[t*3+1]!==u && vAlive[tris[t*3+1]]) nS.add(tris[t*3+1]);
+          if (tris[t*3+2]!==u && vAlive[tris[t*3+2]]) nS.add(tris[t*3+2]);
+        }
+        nS.forEach(nb => {
+          const a=Math.min(u,nb), b=Math.max(u,nb);
+          const [cost]=calcCollapse(Q,pos,masks,border,a,b,protectMask);
+          heap.push(cost,a,b,vVer[a],vVer[b]);
+        });
+      }
+      const remap = new Int32Array(vCnt).fill(-1);
+      const np=[], nu=[], nc=[], nm=[], ni=[];
+      for (let t=0;t<tCnt;t++) {
+        if (!triAlive[t]) continue;
+        const rr=[tris[t*3],tris[t*3+1],tris[t*3+2]];
+        if (rr[0]===rr[1]||rr[1]===rr[2]||rr[0]===rr[2]) continue;
+        for (let k=0;k<3;k++) {
+          const ov=rr[k]; let nv=remap[ov];
+          if (nv===-1) {
+            nv=np.length/3; remap[ov]=nv;
+            np.push(pos[ov*3],pos[ov*3+1],pos[ov*3+2]); nu.push(uv[ov*2],uv[ov*2+1]);
+            nc.push(cols[ov*3],cols[ov*3+1],cols[ov*3+2]); nm.push(masks[ov]);
+          }
+          ni.push(nv);
+        }
+      }
+      const aV=np.length/3, aT=ni.length/3;
+      if (aT < 4 || aV < 4) return null;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(np, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(nu, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(nc, 3));
+      g.setIndex(ni); g.computeVertexNormals(); g.computeBoundingBox(); g.computeBoundingSphere();
+      const out = { geometry: g, adjacency: buildAdjacency(g), vertexCount: aV, triangleCount: aT, baseColors: new Float32Array(nc), masks: new Float32Array(nm), name: src.name };
+      syncColors(out);
+      return { meshData: out, beforeTris: tCnt, afterTris: aT };
+    }
+
+    function mergeGroupMeshes(group, label) {
+      const geos = [];
+      group.traverse(c => {
+        if (c.isMesh) {
+          const g = c.geometry.clone(); c.updateWorldMatrix(true, false); g.applyMatrix4(c.matrixWorld);
+          const ni = g.index ? g.toNonIndexed() : g;
+          const cl = new THREE.BufferGeometry();
+          cl.setAttribute('position', ni.getAttribute('position').clone());
+          if (ni.getAttribute('uv')) cl.setAttribute('uv', ni.getAttribute('uv').clone());
+          if (ni.getAttribute('color')) cl.setAttribute('color', ni.getAttribute('color').clone());
+          geos.push(cl); g.dispose();
+        }
+      });
+      if (!geos.length) throw new Error(`No mesh found in ${label} file.`);
+      const merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
+      if (!merged) throw new Error(`Could not merge ${label} sub-meshes.`);
+      if (geos.length > 1) geos.forEach(g => g.dispose());
+      return merged;
+    }
+
     async function handleImport(file) {
       try {
         const ext = file.name.split('.').pop().toLowerCase();
-        const name = file.name.replace(/\.(obj|stl)$/i, '');
+        const name = file.name.replace(/\.(obj|stl|blend|glb|gltf)$/i, '');
         if (ext === 'stl') {
-          const buf = await file.arrayBuffer();
-          const raw = new STLLoader().parse(buf);
+          const raw = new STLLoader().parse(await file.arrayBuffer());
           const w = weldGeometry(raw, 1e-4); raw.dispose();
           pushUndo(snapshot(true)); applyMeshData(createMeshData(w, name || 'Imported STL', true));
         } else if (ext === 'obj') {
-          const group = new OBJLoader().parse(await file.text());
-          const geos = [];
-          group.traverse(c => {
-            if (c.isMesh) {
-              const g = c.geometry.clone(); c.updateWorldMatrix(true, false); g.applyMatrix4(c.matrixWorld);
-              const ni = g.index ? g.toNonIndexed() : g;
-              const cl = new THREE.BufferGeometry();
-              cl.setAttribute('position', ni.getAttribute('position').clone());
-              if (ni.getAttribute('uv')) cl.setAttribute('uv', ni.getAttribute('uv').clone());
-              if (ni.getAttribute('color')) cl.setAttribute('color', ni.getAttribute('color').clone());
-              geos.push(cl); g.dispose();
-            }
-          });
-          if (!geos.length) throw new Error('No mesh found in OBJ file.');
-          let merged = geos.length === 1 ? geos[0] : mergeGeometries(geos, false);
-          if (!merged) throw new Error('Could not merge OBJ sub-meshes.');
+          const merged = mergeGroupMeshes(new OBJLoader().parse(await file.text()), 'OBJ');
           const w = weldGeometry(merged, 1e-4); merged.dispose();
           pushUndo(snapshot(true)); applyMeshData(createMeshData(w, name || 'Imported OBJ', true));
-        } else throw new Error('Please choose an .OBJ or .STL file.');
+        } else if (ext === 'blend') {
+          const merged = await parseBlendToGeometry(await file.arrayBuffer());
+          const w = weldGeometry(merged, 1e-4); merged.dispose();
+          pushUndo(snapshot(true)); applyMeshData(createMeshData(w, name || 'Imported Blend', true));
+        } else if (ext === 'glb' || ext === 'gltf') {
+          const buf = await file.arrayBuffer();
+          const gltf = await new Promise((resolve, reject) => new GLTFLoader().parse(buf, '', resolve, reject));
+          const merged = mergeGroupMeshes(gltf.scene, ext.toUpperCase());
+          const w = weldGeometry(merged, 1e-4); merged.dispose();
+          pushUndo(snapshot(true)); applyMeshData(createMeshData(w, name || 'Imported GLB', true));
+        } else throw new Error('Please choose an .OBJ, .STL, .BLEND, or .GLB file.');
         setCamera('perspective');
         notify(`Imported ${name} (${meshData.triangleCount.toLocaleString()} tris)`);
       } catch (err) {
@@ -2021,86 +2684,111 @@
       }
       return { pos, nrm };
     }
-    function runExport() {
-      const baseName = (document.getElementById('export-name').value.trim() || 'forma-sculpt').replace(/\.(obj|stl)$/i, '');
+    async function runExport() {
+      const baseName = (document.getElementById('export-name').value.trim() || 'forma-sculpt').replace(/\.(obj|stl|glb|blend|py)$/i, '');
       const scale = app.exportScale;
-      if (app.exportFmt === 'obj') {
-        const incN = document.getElementById('opt-normals').checked;
-        const incU = document.getElementById('opt-uvs').checked;
-        const incC = document.getElementById('opt-vcolors').checked;
-        const incM = document.getElementById('opt-mtl').checked;
-        const { pos, nrm } = prepareBuffers(scale, false, document.getElementById('opt-plate').checked);
-        const uv = meshData.geometry.getAttribute('uv'), idx = meshData.geometry.getIndex(), bc = meshData.baseColors;
-        const preset = MATERIAL_PRESETS.find(p => p.id === app.materialId) || MATERIAL_PRESETS[0];
-        const lines = ['# Exported from Forma Sculpt'];
-        if (incM) lines.push(`mtllib ${baseName}.mtl`);
-        lines.push(`o ${baseName.replace(/\s+/g, '_')}`);
-        for (let i = 0; i < meshData.vertexCount; i++) {
-          const i3 = i*3;
-          lines.push(incC
-            ? `v ${pos[i3].toFixed(5)} ${pos[i3+1].toFixed(5)} ${pos[i3+2].toFixed(5)} ${bc[i3].toFixed(4)} ${bc[i3+1].toFixed(4)} ${bc[i3+2].toFixed(4)}`
-            : `v ${pos[i3].toFixed(5)} ${pos[i3+1].toFixed(5)} ${pos[i3+2].toFixed(5)}`);
-        }
-        if (incU && uv) for (let i = 0; i < meshData.vertexCount; i++) lines.push(`vt ${uv.getX(i).toFixed(5)} ${uv.getY(i).toFixed(5)}`);
-        if (incN) for (let i = 0; i < meshData.vertexCount; i++) lines.push(`vn ${nrm[i*3].toFixed(5)} ${nrm[i*3+1].toFixed(5)} ${nrm[i*3+2].toFixed(5)}`);
-        if (incM) lines.push(`usemtl ${preset.id}`);
-        lines.push('s 1');
-        const tris = idx ? idx.count / 3 : meshData.vertexCount / 3;
-        for (let i = 0; i < tris; i++) {
-          const a = (idx ? idx.getX(i*3) : i*3)+1, b = (idx ? idx.getX(i*3+1) : i*3+1)+1, c = (idx ? idx.getX(i*3+2) : i*3+2)+1;
-          if (incU && uv && incN) lines.push(`f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}`);
-          else if (incN) lines.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);
-          else if (incU && uv) lines.push(`f ${a}/${a} ${b}/${b} ${c}/${c}`);
-          else lines.push(`f ${a} ${b} ${c}`);
-        }
-        const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-        downloadBlob(blob, `${baseName}.obj`);
-        if (incM) {
-          const col = new THREE.Color(preset.baseColor);
-          const mtl = [`newmtl ${preset.id}`, 'Ka 0.15 0.15 0.15', `Kd ${col.r.toFixed(4)} ${col.g.toFixed(4)} ${col.b.toFixed(4)}`, 'Ks 0.35 0.35 0.35', `Ns ${Math.max(4, Math.round((1-preset.roughness)*200))}`, 'd 1.0', 'illum 2'].join('\n');
-          setTimeout(() => downloadBlob(new Blob([mtl], { type: 'text/plain;charset=utf-8' }), `${baseName}.mtl`), 180);
-        }
-        notify(`Exported ${baseName}.obj (${(blob.size/1024).toFixed(1)} KB)`);
-      } else {
-        const zUp = document.getElementById('opt-zup').checked, plate = document.getElementById('opt-plate').checked;
-        const { pos } = prepareBuffers(scale, zUp, plate);
-        const idx = meshData.geometry.getIndex(), tris = idx ? idx.count / 3 : meshData.vertexCount / 3;
-        const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), cb = new THREE.Vector3(), ab = new THREE.Vector3();
-        if (app.stlBinary) {
-          const buf = new ArrayBuffer(84 + tris * 50), view = new DataView(buf);
-          const hdr = `Forma Sculpt Binary STL (${zUp ? 'Z-Up' : 'Y-Up'}, ${scale}x)`;
-          for (let i = 0; i < 80; i++) view.setUint8(i, i < hdr.length ? hdr.charCodeAt(i) : 32);
-          view.setUint32(80, tris, true);
-          let o = 84;
-          for (let i = 0; i < tris; i++) {
-            const a = (idx ? idx.getX(i*3) : i*3)*3, b = (idx ? idx.getX(i*3+1) : i*3+1)*3, c = (idx ? idx.getX(i*3+2) : i*3+2)*3;
-            vA.set(pos[a],pos[a+1],pos[a+2]); vB.set(pos[b],pos[b+1],pos[b+2]); vC.set(pos[c],pos[c+1],pos[c+2]);
-            cb.subVectors(vC, vB).cross(ab.subVectors(vA, vB)).normalize();
-            [cb.x,cb.y,cb.z,vA.x,vA.y,vA.z,vB.x,vB.y,vB.z,vC.x,vC.y,vC.z].forEach(val => { view.setFloat32(o, val, true); o += 4; });
-            view.setUint16(o, 0, true); o += 2;
+      const preset = MATERIAL_PRESETS.find(p => p.id === app.materialId) || MATERIAL_PRESETS[0];
+      try {
+        if (app.exportFmt === 'obj') {
+          const incN = document.getElementById('opt-normals').checked;
+          const incU = document.getElementById('opt-uvs').checked;
+          const incC = document.getElementById('opt-vcolors').checked;
+          const incM = document.getElementById('opt-mtl').checked;
+          const { pos, nrm } = prepareBuffers(scale, false, document.getElementById('opt-plate').checked);
+          const uv = meshData.geometry.getAttribute('uv'), idx = meshData.geometry.getIndex(), bc = meshData.baseColors;
+          const lines = ['# Exported from Forma Sculpt'];
+          if (incM) lines.push(`mtllib ${baseName}.mtl`);
+          lines.push(`o ${baseName.replace(/\s+/g, '_')}`);
+          for (let i = 0; i < meshData.vertexCount; i++) {
+            const i3 = i*3;
+            lines.push(incC
+              ? `v ${pos[i3].toFixed(5)} ${pos[i3+1].toFixed(5)} ${pos[i3+2].toFixed(5)} ${bc[i3].toFixed(4)} ${bc[i3+1].toFixed(4)} ${bc[i3+2].toFixed(4)}`
+              : `v ${pos[i3].toFixed(5)} ${pos[i3+1].toFixed(5)} ${pos[i3+2].toFixed(5)}`);
           }
-          const blob = new Blob([buf], { type: 'application/octet-stream' });
-          downloadBlob(blob, `${baseName}.stl`);
-          notify(`Exported ${baseName}.stl (${(blob.size/1024).toFixed(1)} KB)`);
-        } else {
-          const lines = [`solid ${baseName.replace(/\s+/g, '_')}`];
+          if (incU && uv) for (let i = 0; i < meshData.vertexCount; i++) lines.push(`vt ${uv.getX(i).toFixed(5)} ${uv.getY(i).toFixed(5)}`);
+          if (incN) for (let i = 0; i < meshData.vertexCount; i++) lines.push(`vn ${nrm[i*3].toFixed(5)} ${nrm[i*3+1].toFixed(5)} ${nrm[i*3+2].toFixed(5)}`);
+          if (incM) lines.push(`usemtl ${preset.id}`);
+          lines.push('s 1');
+          const tris = idx ? idx.count / 3 : meshData.vertexCount / 3;
           for (let i = 0; i < tris; i++) {
-            const a = (idx ? idx.getX(i*3) : i*3)*3, b = (idx ? idx.getX(i*3+1) : i*3+1)*3, c = (idx ? idx.getX(i*3+2) : i*3+2)*3;
-            vA.set(pos[a],pos[a+1],pos[a+2]); vB.set(pos[b],pos[b+1],pos[b+2]); vC.set(pos[c],pos[c+1],pos[c+2]);
-            cb.subVectors(vC, vB).cross(ab.subVectors(vA, vB)).normalize();
-            lines.push(`  facet normal ${cb.x.toExponential(5)} ${cb.y.toExponential(5)} ${cb.z.toExponential(5)}`, '    outer loop',
-              `      vertex ${vA.x.toExponential(5)} ${vA.y.toExponential(5)} ${vA.z.toExponential(5)}`,
-              `      vertex ${vB.x.toExponential(5)} ${vB.y.toExponential(5)} ${vB.z.toExponential(5)}`,
-              `      vertex ${vC.x.toExponential(5)} ${vC.y.toExponential(5)} ${vC.z.toExponential(5)}`,
-              '    endloop', '  endfacet');
+            const a = (idx ? idx.getX(i*3) : i*3)+1, b = (idx ? idx.getX(i*3+1) : i*3+1)+1, c = (idx ? idx.getX(i*3+2) : i*3+2)+1;
+            if (incU && uv && incN) lines.push(`f ${a}/${a}/${a} ${b}/${b}/${b} ${c}/${c}/${c}`);
+            else if (incN) lines.push(`f ${a}//${a} ${b}//${b} ${c}//${c}`);
+            else if (incU && uv) lines.push(`f ${a}/${a} ${b}/${b} ${c}/${c}`);
+            else lines.push(`f ${a} ${b} ${c}`);
           }
-          lines.push(`endsolid ${baseName.replace(/\s+/g, '_')}`);
           const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
-          downloadBlob(blob, `${baseName}.stl`);
-          notify(`Exported ${baseName}.stl (${(blob.size/1024).toFixed(1)} KB)`);
+          downloadBlob(blob, `${baseName}.obj`);
+          if (incM) {
+            const col = new THREE.Color(preset.baseColor);
+            const mtl = [`newmtl ${preset.id}`, 'Ka 0.15 0.15 0.15', `Kd ${col.r.toFixed(4)} ${col.g.toFixed(4)} ${col.b.toFixed(4)}`, 'Ks 0.35 0.35 0.35', `Ns ${Math.max(4, Math.round((1-preset.roughness)*200))}`, 'd 1.0', 'illum 2'].join('\n');
+            setTimeout(() => downloadBlob(new Blob([mtl], { type: 'text/plain;charset=utf-8' }), `${baseName}.mtl`), 180);
+          }
+          notify(`Exported ${baseName}.obj (${(blob.size/1024).toFixed(1)} KB)`);
+        } else if (app.exportFmt === 'stl') {
+          const zUp = document.getElementById('opt-zup').checked, plate = document.getElementById('opt-plate').checked;
+          const { pos } = prepareBuffers(scale, zUp, plate);
+          const idx = meshData.geometry.getIndex(), tris = idx ? idx.count / 3 : meshData.vertexCount / 3;
+          const vA = new THREE.Vector3(), vB = new THREE.Vector3(), vC = new THREE.Vector3(), cb = new THREE.Vector3(), ab = new THREE.Vector3();
+          if (app.stlBinary) {
+            const buf = new ArrayBuffer(84 + tris * 50), view = new DataView(buf);
+            const hdr = `Forma Sculpt Binary STL (${zUp ? 'Z-Up' : 'Y-Up'}, ${scale}x)`;
+            for (let i = 0; i < 80; i++) view.setUint8(i, i < hdr.length ? hdr.charCodeAt(i) : 32);
+            view.setUint32(80, tris, true);
+            let o = 84;
+            for (let i = 0; i < tris; i++) {
+              const a = (idx ? idx.getX(i*3) : i*3)*3, b = (idx ? idx.getX(i*3+1) : i*3+1)*3, c = (idx ? idx.getX(i*3+2) : i*3+2)*3;
+              vA.set(pos[a],pos[a+1],pos[a+2]); vB.set(pos[b],pos[b+1],pos[b+2]); vC.set(pos[c],pos[c+1],pos[c+2]);
+              cb.subVectors(vC, vB).cross(ab.subVectors(vA, vB)).normalize();
+              [cb.x,cb.y,cb.z,vA.x,vA.y,vA.z,vB.x,vB.y,vB.z,vC.x,vC.y,vC.z].forEach(val => { view.setFloat32(o, val, true); o += 4; });
+              view.setUint16(o, 0, true); o += 2;
+            }
+            const blob = new Blob([buf], { type: 'application/octet-stream' });
+            downloadBlob(blob, `${baseName}.stl`);
+            notify(`Exported ${baseName}.stl (${(blob.size/1024).toFixed(1)} KB)`);
+          } else {
+            const lines = [`solid ${baseName.replace(/\s+/g, '_')}`];
+            for (let i = 0; i < tris; i++) {
+              const a = (idx ? idx.getX(i*3) : i*3)*3, b = (idx ? idx.getX(i*3+1) : i*3+1)*3, c = (idx ? idx.getX(i*3+2) : i*3+2)*3;
+              vA.set(pos[a],pos[a+1],pos[a+2]); vB.set(pos[b],pos[b+1],pos[b+2]); vC.set(pos[c],pos[c+1],pos[c+2]);
+              cb.subVectors(vC, vB).cross(ab.subVectors(vA, vB)).normalize();
+              lines.push(`  facet normal ${cb.x.toExponential(5)} ${cb.y.toExponential(5)} ${cb.z.toExponential(5)}`, '    outer loop',
+                `      vertex ${vA.x.toExponential(5)} ${vA.y.toExponential(5)} ${vA.z.toExponential(5)}`,
+                `      vertex ${vB.x.toExponential(5)} ${vB.y.toExponential(5)} ${vB.z.toExponential(5)}`,
+                `      vertex ${vC.x.toExponential(5)} ${vC.y.toExponential(5)} ${vC.z.toExponential(5)}`,
+                '    endloop', '  endfacet');
+            }
+            lines.push(`endsolid ${baseName.replace(/\s+/g, '_')}`);
+            const blob = new Blob([lines.join('\n')], { type: 'text/plain;charset=utf-8' });
+            downloadBlob(blob, `${baseName}.stl`);
+            notify(`Exported ${baseName}.stl (${(blob.size/1024).toFixed(1)} KB)`);
+          }
+        } else if (app.blenderMode === 'glb') {
+          const bScale = scale === 50 ? 1 : scale;
+          const cloneGeo = meshData.geometry.clone();
+          cloneGeo.scale(bScale, bScale, bScale);
+          cloneGeo.setAttribute('color', new THREE.BufferAttribute(meshData.baseColors.slice(), 3));
+          cloneGeo.computeVertexNormals();
+          const expMat = new THREE.MeshStandardMaterial({
+            name: preset.label, color: new THREE.Color(preset.baseColor),
+            roughness: preset.roughness, metalness: preset.metalness, vertexColors: true,
+          });
+          const expMesh = new THREE.Mesh(cloneGeo, expMat); expMesh.name = baseName;
+          const buf = await new Promise((resolve, reject) => new GLTFExporter().parse(expMesh, resolve, reject, { binary: true }));
+          cloneGeo.dispose(); expMat.dispose();
+          const blob = new Blob([buf], { type: 'model/gltf-binary' });
+          downloadBlob(blob, `${baseName}.glb`);
+          notify(`Exported ${baseName}.glb (${(blob.size/1024).toFixed(1)} KB)`);
+        } else {
+          const script = buildBlenderPythonScript(meshData, preset, baseName, scale === 50 ? 1 : scale);
+          const blob = new Blob([script], { type: 'text/x-python;charset=utf-8' });
+          downloadBlob(blob, `${baseName}_to_blend.py`);
+          notify(`Exported ${baseName}_to_blend.py (${(blob.size/1024).toFixed(1)} KB)`);
         }
+        document.getElementById('export-modal').classList.remove('open');
+      } catch (err) {
+        notify(err.message || 'Export failed', true);
       }
-      document.getElementById('export-modal').classList.remove('open');
     }
 
     /* ---------- UI Wiring ---------- */
@@ -2156,7 +2844,7 @@
 
     document.querySelectorAll('[data-brush]').forEach(b => b.onclick = () => {
       app.brush = b.dataset.brush;
-      document.querySelectorAll('[data-brush]').forEach(x => x.classList.toggle('active', x.dataset.brush === app.brush));
+      syncBrushUI();
     });
     document.querySelectorAll('[data-sym]').forEach(b => b.onclick = () => {
       const a = b.dataset.sym; app.symmetry[a] = !app.symmetry[a];
@@ -2166,14 +2854,26 @@
       app.falloff = b.dataset.falloff;
       document.querySelectorAll('[data-falloff]').forEach(x => x.classList.toggle('active', x.dataset.falloff === app.falloff));
     });
-    document.getElementById('dir-add').onclick = () => { app.invert = false; document.getElementById('dir-add').classList.add('active'); document.getElementById('dir-carve').classList.remove('active'); };
-    document.getElementById('dir-carve').onclick = () => { app.invert = true; document.getElementById('dir-carve').classList.add('active'); document.getElementById('dir-add').classList.remove('active'); };
+    const syncInvertUI = () => {
+      document.getElementById('dir-add').classList.toggle('active', !app.invert);
+      document.getElementById('dir-carve').classList.toggle('active', app.invert);
+      document.getElementById('touch-invert-btn').classList.toggle('active', app.invert);
+      document.getElementById('touch-invert-label').textContent = app.invert ? 'Carve' : 'Add';
+    };
+    const syncBrushUI = () => {
+      document.querySelectorAll('[data-brush]').forEach(x => x.classList.toggle('active', x.dataset.brush === app.brush));
+      document.getElementById('touch-smooth-btn').classList.toggle('active', app.mode === 'sculpt' && app.brush === 'smooth');
+    };
+    document.getElementById('dir-add').onclick = () => { app.invert = false; syncInvertUI(); };
+    document.getElementById('dir-carve').onclick = () => { app.invert = true; syncInvertUI(); };
 
     const syncRadius = (v) => {
-      app.radius = v;
-      document.getElementById('sculpt-radius').value = v; document.getElementById('mask-radius').value = v;
-      document.getElementById('sculpt-radius-val').textContent = Math.round(v * 100);
-      document.getElementById('mask-radius-val').textContent = Math.round(v * 100);
+      app.radius = THREE.MathUtils.clamp(v, 0.05, 0.85);
+      document.getElementById('sculpt-radius').value = app.radius; document.getElementById('mask-radius').value = app.radius;
+      const pct = Math.round(app.radius * 100);
+      document.getElementById('sculpt-radius-val').textContent = pct;
+      document.getElementById('mask-radius-val').textContent = pct;
+      document.getElementById('touch-size-val').textContent = pct;
     };
     document.getElementById('sculpt-radius').oninput = (e) => syncRadius(parseFloat(e.target.value));
     document.getElementById('mask-radius').oninput = (e) => syncRadius(parseFloat(e.target.value));
@@ -2343,6 +3043,51 @@
       if (!next) { notify('Maximum subdivision density reached (180k tris).', true); return; }
       pushUndo(snapshot(true)); applyMeshData(next, false); notify(`Subdivided to ${next.triangleCount.toLocaleString()} tris`);
     };
+    // Optimize polygons popover
+    const optPop = document.getElementById('optimize-popover');
+    const refreshOptUI = () => {
+      document.getElementById('opt-ratio-label').textContent = `${Math.round(app.optimizeRatio * 100)}% keep`;
+      document.getElementById('opt-ratio-slider').value = Math.round(app.optimizeRatio * 100);
+      document.querySelectorAll('[data-opt-ratio]').forEach(x => {
+        const match = Math.abs(Number(x.dataset.optRatio) - app.optimizeRatio) < 0.01;
+        x.classList.toggle('subtle-active', match); x.classList.toggle('surface', !match);
+      });
+      const estTris = Math.max(12, Math.floor(meshData.triangleCount * app.optimizeRatio));
+      document.getElementById('opt-preview-text').textContent = `${meshData.triangleCount.toLocaleString()} → ~${estTris.toLocaleString()} tris`;
+    };
+    document.getElementById('optimize-btn').onclick = () => {
+      document.getElementById('new-menu').classList.remove('open');
+      const open = optPop.classList.toggle('open');
+      document.getElementById('optimize-btn').classList.toggle('active', open);
+      if (open) refreshOptUI();
+    };
+    document.getElementById('opt-ratio-slider').oninput = (e) => { app.optimizeRatio = Number(e.target.value) / 100; refreshOptUI(); };
+    document.querySelectorAll('[data-opt-ratio]').forEach(b => b.onclick = () => { app.optimizeRatio = Number(b.dataset.optRatio); refreshOptUI(); });
+    document.getElementById('apply-optimize-btn').onclick = () => {
+      const res = optimizeMeshData(meshData, app.optimizeRatio, document.getElementById('opt-protect-mask').checked);
+      optPop.classList.remove('open'); document.getElementById('optimize-btn').classList.remove('active');
+      if (!res) { notify('Mesh is already minimal or cannot reduce further.', true); return; }
+      pushUndo(snapshot(true)); applyMeshData(res.meshData, false);
+      const pct = Math.round((1 - res.afterTris / res.beforeTris) * 100);
+      notify(`Optimized ${res.beforeTris.toLocaleString()} → ${res.afterTris.toLocaleString()} tris (−${pct}%)`);
+    };
+
+    // Mobile touch shortcuts
+    document.getElementById('touch-invert-btn').onclick = () => { app.invert = !app.invert; syncInvertUI(); };
+    document.getElementById('touch-smooth-btn').onclick = () => {
+      setMode('sculpt');
+      if (app.brush === 'smooth') app.brush = app.prevBrush || 'draw';
+      else { app.prevBrush = app.brush; app.brush = 'smooth'; }
+      syncBrushUI();
+    };
+    document.getElementById('touch-size-up').onclick = () => syncRadius(+(app.radius + 0.05).toFixed(2));
+    document.getElementById('touch-size-down').onclick = () => syncRadius(+(app.radius - 0.05).toFixed(2));
+    document.getElementById('touch-cam-btn').onclick = () => {
+      const views = [['front','Front'],['right','Side'],['top','Top'],['back','Back'],['perspective','3D']];
+      app.camIndex = (app.camIndex + 1) % views.length;
+      setCamera(views[app.camIndex][0]); notify(`View: ${views[app.camIndex][1]}`);
+    };
+
     document.getElementById('undo-btn').onclick = undo;
     document.getElementById('redo-btn').onclick = redo;
     document.getElementById('wire-btn').onclick = (e) => { app.wireframe = !app.wireframe; wireOverlay.visible = app.wireframe; e.currentTarget.classList.toggle('active', app.wireframe); requestRender(); };
@@ -2352,6 +3097,7 @@
     document.getElementById('dock-toggle').onclick = () => {
       app.dockCollapsed = !app.dockCollapsed;
       document.getElementById('dock-shell').classList.toggle('collapsed', app.dockCollapsed);
+      document.getElementById('touch-rail').classList.toggle('dock-collapsed', app.dockCollapsed);
       document.getElementById('dock-toggle-label').textContent = app.dockCollapsed ? 'Show Controls' : 'Hide Controls';
     };
 
@@ -2359,13 +3105,34 @@
     function refreshExportStats() {
       meshData.geometry.computeBoundingBox();
       const s = new THREE.Vector3(); meshData.geometry.boundingBox.getSize(s);
+      const isB = app.exportFmt === 'blender';
       const zUp = app.exportFmt === 'stl' && document.getElementById('opt-zup').checked;
       document.getElementById('export-dims').textContent = `${(s.x*app.exportScale).toFixed(1)} × ${((zUp?s.z:s.y)*app.exportScale).toFixed(1)} × ${((zUp?s.y:s.z)*app.exportScale).toFixed(1)} mm`;
-      const est = app.exportFmt === 'stl' ? (app.stlBinary ? 84 + meshData.triangleCount*50 : meshData.triangleCount*240) : meshData.vertexCount*95 + meshData.triangleCount*34;
+      const fmt = isB ? app.blenderMode : app.exportFmt;
+      const est = fmt === 'stl' ? (app.stlBinary ? 84 + meshData.triangleCount*50 : meshData.triangleCount*240)
+        : fmt === 'glb' ? meshData.vertexCount*36 + meshData.triangleCount*12
+        : fmt === 'blendPy' ? meshData.vertexCount*75 + meshData.triangleCount*20
+        : meshData.vertexCount*95 + meshData.triangleCount*34;
       document.getElementById('export-stats').textContent = `${meshData.triangleCount.toLocaleString()} tris · ${meshData.vertexCount.toLocaleString()} verts · ~${est > 1048576 ? (est/1048576).toFixed(2)+' MB' : (est/1024).toFixed(1)+' KB'}`;
-      document.getElementById('export-ext').textContent = `.${app.exportFmt}`;
-      document.getElementById('download-export-btn').textContent = `Download .${app.exportFmt.toUpperCase()}`;
+      document.getElementById('scale-row').classList.toggle('hidden', isB);
+      document.getElementById('obj-opts').classList.toggle('hidden', app.exportFmt !== 'obj');
+      document.getElementById('stl-opts').classList.toggle('hidden', app.exportFmt !== 'stl');
+      document.getElementById('blender-opts').classList.toggle('hidden', !isB);
+      document.getElementById('export-ext').textContent = fmt === 'blendPy' ? '_to_blend.py' : `.${fmt}`;
+      document.getElementById('download-export-btn').textContent = fmt === 'blendPy' ? 'Download .blend Builder (.py)' : `Download .${fmt.toUpperCase()}`;
+      if (isB) {
+        const nm = (document.getElementById('export-name').value.trim() || 'forma-sculpt').replace(/\.(obj|stl|glb|blend|py)$/i, '');
+        const helpEl = document.getElementById('blender-help');
+        helpEl.textContent = app.blenderMode === 'glb'
+          ? 'Opens directly in Blender 2.8–4.x via File → Import → glTF 2.0 with geometry, normals, UVs, painted vertex colors, and PBR material intact.'
+          : `Generates a native .blend file matching your Blender version. Run: blender --background --python ${nm}_to_blend.py (or open in Blender's Scripting workspace).`;
+      }
     }
+    const setExportTab = (fmt) => {
+      app.exportFmt = fmt;
+      ['obj','stl','blender'].forEach(k => document.getElementById(`fmt-${k}`).classList.toggle('active', k === fmt));
+      refreshExportStats();
+    };
     document.getElementById('open-export-btn').onclick = () => {
       document.getElementById('export-name').value = meshData.name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'forma-sculpt';
       refreshExportStats(); document.getElementById('export-modal').classList.add('open');
@@ -2374,18 +3141,12 @@
     document.getElementById('close-export-btn').onclick = closeExport;
     document.getElementById('cancel-export-btn').onclick = closeExport;
     document.getElementById('export-modal').onclick = (e) => { if (e.target.id === 'export-modal') closeExport(); };
-    document.getElementById('fmt-obj').onclick = () => {
-      app.exportFmt = 'obj';
-      document.getElementById('fmt-obj').classList.add('active'); document.getElementById('fmt-stl').classList.remove('active');
-      document.getElementById('obj-opts').classList.remove('hidden'); document.getElementById('stl-opts').classList.add('hidden');
-      refreshExportStats();
-    };
-    document.getElementById('fmt-stl').onclick = () => {
-      app.exportFmt = 'stl';
-      document.getElementById('fmt-stl').classList.add('active'); document.getElementById('fmt-obj').classList.remove('active');
-      document.getElementById('obj-opts').classList.add('hidden'); document.getElementById('stl-opts').classList.remove('hidden');
-      refreshExportStats();
-    };
+    document.getElementById('fmt-obj').onclick = () => setExportTab('obj');
+    document.getElementById('fmt-stl').onclick = () => setExportTab('stl');
+    document.getElementById('fmt-blender').onclick = () => setExportTab('blender');
+    document.getElementById('blend-glb-btn').onclick = () => { app.blenderMode = 'glb'; document.getElementById('blend-glb-btn').className = 'tool-btn subtle-active'; document.getElementById('blend-py-btn').className = 'tool-btn surface'; refreshExportStats(); };
+    document.getElementById('blend-py-btn').onclick = () => { app.blenderMode = 'blendPy'; document.getElementById('blend-py-btn').className = 'tool-btn subtle-active'; document.getElementById('blend-glb-btn').className = 'tool-btn surface'; refreshExportStats(); };
+    document.getElementById('export-name').oninput = () => { if (app.exportFmt === 'blender') refreshExportStats(); };
     document.querySelectorAll('[data-scale]').forEach(b => b.onclick = () => {
       app.exportScale = Number(b.dataset.scale);
       document.querySelectorAll('[data-scale]').forEach(x => { x.classList.toggle('subtle-active', Number(x.dataset.scale) === app.exportScale); x.classList.toggle('surface', Number(x.dataset.scale) !== app.exportScale); });

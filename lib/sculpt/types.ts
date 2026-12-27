@@ -102,7 +102,7 @@ export interface HistoryState {
 }
 
 export interface ExportOptions {
-  format: 'obj' | 'stl';
+  format: 'obj' | 'stl' | 'glb' | 'blendPy';
   filename: string;
   scale: number; // multiplier (e.g. 50 for 50mm units)
   zUp: boolean; // rotate Y-up to Z-up for 3D printing slicers
