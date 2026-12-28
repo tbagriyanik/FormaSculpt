@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useCallback, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import {
   ArrowUpDown,
   Box,
@@ -12,6 +12,7 @@ import {
   PlusSquare,
   Redo2,
   RotateCcw,
+  SlidersHorizontal,
   Square,
   Undo2,
   Upload,
@@ -43,23 +44,99 @@ import {
   type StudioMode,
   type TextureSettings,
 } from '@/lib/sculpt/types';
+import {
+  I18N,
+  THEME_OPTIONS,
+  type LangId,
+  type ThemeId,
+} from '@/lib/sculpt/preferences';
 
-const PRIMITIVE_OPTIONS: { id: PrimitiveType; label: string }[] = [
-  { id: 'bust', label: 'Classical Bust' },
-  { id: 'sphere', label: 'Clay Sphere' },
-  { id: 'cube', label: 'Sculpt Block' },
-  { id: 'flatCube', label: 'Plain Cube' },
-  { id: 'torus', label: 'Torus Ring' },
-  { id: 'cylinder', label: 'Cylinder' },
-  { id: 'icosahedron', label: 'Low-Poly Core' },
+const PRIMITIVE_IDS: PrimitiveType[] = [
+  'bust',
+  'sphere',
+  'cube',
+  'flatCube',
+  'torus',
+  'cylinder',
+  'icosahedron',
 ];
+
+const THEME_STORAGE_KEY = 'forma-sculpt-theme';
+const LANG_STORAGE_KEY = 'forma-sculpt-lang';
+const PREF_EVENT = 'forma-sculpt-pref-change';
+
+function subscribePrefs(onStoreChange: () => void) {
+  window.addEventListener('storage', onStoreChange);
+  window.addEventListener(PREF_EVENT, onStoreChange);
+  return () => {
+    window.removeEventListener('storage', onStoreChange);
+    window.removeEventListener(PREF_EVENT, onStoreChange);
+  };
+}
+
+function getThemeSnapshot(): ThemeId {
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY) as ThemeId | null;
+    if (saved && THEME_OPTIONS.some((opt) => opt.id === saved)) return saved;
+  } catch {
+    // Ignore storage errors in restricted iframes
+  }
+  return 'dark';
+}
+
+function getLangSnapshot(): LangId {
+  try {
+    const saved = window.localStorage.getItem(LANG_STORAGE_KEY) as LangId | null;
+    if (saved === 'en' || saved === 'tr') return saved;
+  } catch {
+    // Ignore storage errors in restricted iframes
+  }
+  return 'en';
+}
 
 export function SculptStudio() {
   const viewportRef = useRef<StudioViewportHandle>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  // Hydration-safe external store: server always renders 'dark' / 'en'
+  const theme = useSyncExternalStore(subscribePrefs, getThemeSnapshot, () => 'dark' as ThemeId);
+  const lang = useSyncExternalStore(subscribePrefs, getLangSnapshot, () => 'en' as LangId);
+  const t = I18N[lang];
+
+  const setTheme = useCallback((next: ThemeId) => {
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+    window.dispatchEvent(new Event(PREF_EVENT));
+  }, []);
+
+  const setLang = useCallback((next: LangId) => {
+    try {
+      window.localStorage.setItem(LANG_STORAGE_KEY, next);
+    } catch {
+      // Ignore storage errors
+    }
+    window.dispatchEvent(new Event(PREF_EVENT));
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    const themeDef = THEME_OPTIONS.find((opt) => opt.id === theme);
+    const meta = document.querySelector('meta[name="theme-color"]');
+    if (meta && themeDef) {
+      meta.setAttribute('content', themeDef.sceneBg);
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.lang = lang;
+  }, [lang]);
+
   const [mode, setMode] = useState<StudioMode>('sculpt');
   const [dockCollapsed, setDockCollapsed] = useState(false);
+  const [mobileSheetOpen, setMobileSheetOpen] = useState(false);
   const [exportOpen, setExportOpen] = useState(false);
   const [newMenuOpen, setNewMenuOpen] = useState(false);
   const [optimizeOpen, setOptimizeOpen] = useState(false);
@@ -232,26 +309,67 @@ export function SculptStudio() {
         return;
       }
 
+      const code = e.code;
       const key = e.key.toLowerCase();
-      if (e.key === '"' || e.key === 'é' || e.code === 'Backquote' || key === 'h') {
+      if (e.key === '"' || e.key === 'é' || code === 'Backquote' || key === 'h') {
         e.preventDefault();
-        setDockCollapsed((v) => !v);
+        if (window.innerWidth < 768) {
+          setMobileSheetOpen((v) => !v);
+        } else {
+          setDockCollapsed((v) => !v);
+        }
         return;
       }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
 
-      if (key === 's') {
+      const quickModes: StudioMode[] = ['sculpt', 'mask', 'clip'];
+      const quickLabel = (m: StudioMode) =>
+        m === 'sculpt' ? t.modeSculpt : m === 'mask' ? t.modeMask : t.modeClip;
+
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const curIdx = quickModes.indexOf(mode);
+        const step = e.shiftKey ? -1 : 1;
+        const nextMode =
+          curIdx === -1
+            ? 'sculpt'
+            : quickModes[(curIdx + step + quickModes.length) % quickModes.length];
+        handleModeChange(nextMode);
+        notify(`${quickLabel(nextMode)} (Tab)`);
+        return;
+      }
+
+      if (key === 'q' || code === 'KeyQ') {
+        const curIdx = quickModes.indexOf(mode);
+        const nextMode =
+          curIdx === -1
+            ? 'clip'
+            : quickModes[(curIdx - 1 + quickModes.length) % quickModes.length];
+        handleModeChange(nextMode);
+        notify(`${quickLabel(nextMode)} (Q)`);
+        return;
+      }
+      if (key === 'e' || code === 'KeyE') {
+        const curIdx = quickModes.indexOf(mode);
+        const nextMode =
+          curIdx === -1 ? 'sculpt' : quickModes[(curIdx + 1) % quickModes.length];
+        handleModeChange(nextMode);
+        notify(`${quickLabel(nextMode)} (E)`);
+        return;
+      }
+
+      if (key === 's' || code === 'KeyS') {
         handleModeChange('sculpt');
-        notify('Mode: Sculpt');
-      } else if (key === 'm') {
+        notify(t.modeSculpt);
+      } else if (key === 'm' || code === 'KeyM') {
         handleModeChange('mask');
-        notify('Mode: Mask');
-      } else if (key === 'c') {
+        notify(t.modeMask);
+      } else if (key === 'c' || code === 'KeyC') {
         handleModeChange('clip');
-        notify('Mode: Clip');
-      } else if (key === 't') {
+        notify(t.modeClip);
+      } else if (key === 't' || code === 'KeyT') {
         handleModeChange('texture');
-        notify('Mode: Texture');
+        notify(t.modeTexture);
       } else if (key === '[') {
         setBrush((b) => ({ ...b, radius: Math.max(0.05, +(b.radius - 0.04).toFixed(2)) }));
       } else if (key === ']') {
@@ -265,54 +383,45 @@ export function SculptStudio() {
       } else if (key >= '1' && key <= '8') {
         const idx = Number(key) - 1;
         if (mode === 'sculpt') {
-          const brushes: { id: SculptBrushId; label: string }[] = [
-            { id: 'draw', label: 'Draw' },
-            { id: 'clay', label: 'Clay' },
-            { id: 'smooth', label: 'Smooth' },
-            { id: 'inflate', label: 'Inflate' },
-            { id: 'pinch', label: 'Pinch' },
-            { id: 'crease', label: 'Crease' },
-            { id: 'flatten', label: 'Flatten' },
-            { id: 'grab', label: 'Grab' },
+          const brushIds: SculptBrushId[] = [
+            'draw',
+            'clay',
+            'smooth',
+            'inflate',
+            'pinch',
+            'crease',
+            'flatten',
+            'grab',
           ];
-          const choice = brushes[idx];
+          const choice = brushIds[idx];
           if (choice) {
-            setBrush((b) => ({ ...b, sculptBrush: choice.id }));
-            notify(`Sculpt: ${choice.label}`);
+            setBrush((b) => ({ ...b, sculptBrush: choice }));
+            notify(`${t.modeSculpt}: ${t.brushes[choice] || choice}`);
           }
         } else if (mode === 'mask') {
-          const maskTools: { id: MaskToolId; label: string }[] = [
-            { id: 'maskBrush', label: 'Paint Mask' },
-            { id: 'unmaskBrush', label: 'Erase Mask' },
-            { id: 'boxMask', label: 'Box Mask' },
-          ];
+          const maskTools: MaskToolId[] = ['maskBrush', 'unmaskBrush', 'boxMask'];
           const choice = maskTools[idx];
           if (choice) {
-            setMask((m) => ({ ...m, tool: choice.id }));
-            notify(`Mask: ${choice.label}`);
+            setMask((m) => ({ ...m, tool: choice }));
+            notify(`${t.modeMask}: ${t.maskTools[choice] || choice}`);
           }
         } else if (mode === 'clip') {
-          const clipTools: { id: ClipToolId; label: string }[] = [
-            { id: 'clipLine', label: 'Flat Slice' },
-            { id: 'clipSpline', label: 'Spline Slice' },
-            { id: 'clipBox', label: 'Trim Box' },
-            { id: 'clipPlane', label: 'Slice Plane' },
-          ];
+          const clipTools: ClipToolId[] = ['clipLine', 'clipSpline', 'clipBox', 'clipPlane'];
           const choice = clipTools[idx];
           if (choice) {
-            setClipTool(choice.id);
+            setClipTool(choice);
             setClipPlane((prev) => ({
               ...prev,
-              enabled: choice.id === 'clipPlane',
-              previewCutaway: choice.id === 'clipPlane' ? prev.previewCutaway : false,
+              enabled: choice === 'clipPlane',
+              previewCutaway: choice === 'clipPlane' ? prev.previewCutaway : false,
             }));
-            notify(`Clip: ${choice.label}`);
+            notify(`${t.modeClip}: ${t.clipTools[choice] || choice}`);
           }
         } else if (mode === 'texture') {
           const preset = MATERIAL_PRESETS[idx];
           if (preset) {
-            setTexture((t) => ({ ...t, materialPreset: preset.id }));
-            notify(`Material: ${preset.label}`);
+            setTexture((tx) => ({ ...tx, materialPreset: preset.id }));
+            notify(`${t.modeTexture}: ${preset.label}`);
           }
         }
       }
@@ -320,7 +429,7 @@ export function SculptStudio() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [mode, handleModeChange, notify, toggleOrtho]);
+  }, [mode, handleModeChange, notify, toggleOrtho, t]);
 
   const symLabel = [
     brush.symmetry.x && 'X',
@@ -331,7 +440,7 @@ export function SculptStudio() {
     .join('');
 
   return (
-    <div className="relative w-full h-screen overflow-hidden bg-[#16181d]">
+    <div className="relative w-full h-[100dvh] overflow-hidden bg-[var(--bg-canvas)] text-[var(--text-primary)]">
       {/* Isolated Full-Viewport 3D Canvas */}
       <StudioViewport
         ref={viewportRef}
@@ -345,6 +454,7 @@ export function SculptStudio() {
         showWireframe={showWireframe}
         showGrid={showGrid}
         ortho={isOrtho}
+        theme={theme}
         onStatsChange={setStats}
         onHistoryChange={setHistory}
         onNotify={notify}
@@ -356,43 +466,81 @@ export function SculptStudio() {
         mode={mode}
         onModeChange={handleModeChange}
         onOpenExport={() => setExportOpen(true)}
+        theme={theme}
+        onThemeChange={setTheme}
+        lang={lang}
+        onLangChange={setLang}
+        t={t}
       />
 
-      {/* Discreet Top-Left Unboxed Mesh Readout & New/Import */}
-      <div className="fixed top-16 left-5 z-20 flex flex-col gap-2 pointer-events-none">
-        <div className="flex items-center gap-2 text-[12px] text-[#b8bec9] pointer-events-auto">
-          <span className="font-medium text-[#e6e9ee]">{stats.meshName}</span>
-          <span aria-hidden="true" className="text-[#5c6370]">·</span>
-          <span className="font-mono tabular-nums">
-            {stats.triangles.toLocaleString()} tris
-          </span>
-          {symLabel && (
-            <>
-              <span aria-hidden="true" className="text-[#5c6370]">·</span>
-              <span>{symLabel} Sym</span>
-            </>
-          )}
-          {stats.maskedPercent > 0 && (
-            <>
-              <span aria-hidden="true" className="text-[#5c6370]">·</span>
-              <span>{stats.maskedPercent}% masked</span>
-            </>
-          )}
-        </div>
+      {/* Top-Left Mesh Readout & Actions (stacked cleanly on mobile with zero overlap) */}
+      <div
+        className="fixed left-3 right-3 md:right-auto z-20 flex flex-col gap-1.5 pointer-events-none"
+        style={{ top: 'calc(58px + env(safe-area-inset-top, 0px))' }}
+      >
+        <div className="flex items-center justify-between gap-2 pointer-events-auto">
+          <div className="flex items-center gap-1.5 text-[11px] sm:text-[12px] ui-text-muted px-0.5 min-w-0 truncate">
+            <span className="font-medium ui-text truncate">{stats.meshName}</span>
+            <span aria-hidden="true" className="opacity-50 shrink-0">·</span>
+            <span className="font-mono tabular-nums shrink-0">
+              {stats.triangles.toLocaleString()} {t.tris}
+            </span>
+            <span aria-hidden="true" className="hidden sm:inline opacity-50 shrink-0">·</span>
+            <span className="hidden sm:inline shrink-0">
+              {symLabel ? `${symLabel} ${t.sym}` : t.noSym}
+            </span>
+            {stats.maskedPercent > 0 && (
+              <>
+                <span aria-hidden="true" className="hidden sm:inline opacity-50 shrink-0">·</span>
+                <span className="hidden sm:inline shrink-0">{stats.maskedPercent}% {t.masked}</span>
+              </>
+            )}
+          </div>
 
-        <div className="flex items-center gap-1.5 pointer-events-auto flex-nowrap overflow-x-auto max-w-[calc(100vw-2.5rem)] studio-scroll">
-          <div className="relative shrink-0">
+          {/* Mobile compact Undo/Redo/Reset cluster (no collision with action strip) */}
+          <div className="flex md:hidden items-center gap-0.5 p-0.5 rounded-lg ui-panel border shrink-0">
             <button
               type="button"
-              onClick={() => {
-                setNewMenuOpen((o) => !o);
-                setOptimizeOpen(false);
-              }}
-              className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors touch-manipulation whitespace-nowrap"
+              disabled={!history.canUndo}
+              onClick={() => viewportRef.current?.undo()}
+              aria-label="Undo"
+              className="w-8 h-8 flex items-center justify-center rounded-md ui-text-secondary disabled:opacity-30 cursor-pointer touch-manipulation"
             >
-              <Box className="w-3.5 h-3.5" /> New
+              <Undo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              disabled={!history.canRedo}
+              onClick={() => viewportRef.current?.redo()}
+              aria-label="Redo"
+              className="w-8 h-8 flex items-center justify-center rounded-md ui-text-secondary disabled:opacity-30 cursor-pointer touch-manipulation"
+            >
+              <Redo2 className="w-3.5 h-3.5" />
+            </button>
+            <button
+              type="button"
+              onClick={() => viewportRef.current?.resetSculptView()}
+              aria-label="Reset camera"
+              className="w-8 h-8 flex items-center justify-center rounded-md ui-text-secondary cursor-pointer touch-manipulation"
+            >
+              <RotateCcw className="w-3.5 h-3.5" />
             </button>
           </div>
+        </div>
+
+        <div className="flex items-center gap-1.5 pointer-events-auto flex-nowrap overflow-x-auto no-scrollbar max-w-full">
+          <button
+            type="button"
+            onClick={() => {
+              setNewMenuOpen((o) => !o);
+              setOptimizeOpen(false);
+            }}
+            className={`flex items-center gap-1.5 min-h-[34px] md:min-h-0 px-2.5 py-1.5 rounded-md border text-[12px] font-medium cursor-pointer transition-colors touch-manipulation whitespace-nowrap shrink-0 ${
+              newMenuOpen ? 'ui-accent' : 'ui-panel hover:bg-[var(--bg-elevated-hover)]'
+            }`}
+          >
+            <Box className="w-3.5 h-3.5" /> {t.newBtn}
+          </button>
 
           <input
             ref={fileInputRef}
@@ -408,84 +556,104 @@ export function SculptStudio() {
           <button
             type="button"
             onClick={() => fileInputRef.current?.click()}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors touch-manipulation shrink-0 whitespace-nowrap"
-            title="Import OBJ, STL, BLEND, or GLB mesh"
+            className="flex items-center gap-1.5 min-h-[34px] md:min-h-0 px-2.5 py-1.5 rounded-md border ui-panel hover:bg-[var(--bg-elevated-hover)] text-[12px] font-medium cursor-pointer transition-colors touch-manipulation shrink-0 whitespace-nowrap"
+            title={t.importBtn}
           >
-            <Upload className="w-3.5 h-3.5" /> Import
+            <Upload className="w-3.5 h-3.5" /> {t.importBtn}
           </button>
 
           <button
             type="button"
             onClick={() => viewportRef.current?.subdivide()}
-            className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-md bg-[#1a1d24]/92 border border-white/[0.1] text-[12px] font-medium text-[#d5d9e0] hover:text-white hover:bg-[#232730] cursor-pointer transition-colors touch-manipulation shrink-0 whitespace-nowrap"
-            title="Subdivide mesh (4× resolution)"
+            className="flex items-center gap-1.5 min-h-[34px] md:min-h-0 px-2.5 py-1.5 rounded-md border ui-panel hover:bg-[var(--bg-elevated-hover)] text-[12px] font-medium cursor-pointer transition-colors touch-manipulation shrink-0 whitespace-nowrap"
+            title={t.subdivideBtn}
           >
-            <PlusSquare className="w-3.5 h-3.5" /> Subdivide
+            <PlusSquare className="w-3.5 h-3.5" /> {t.subdivideBtn}
           </button>
 
-          <div className="relative shrink-0">
-            <button
-              type="button"
-              onClick={() => {
-                setOptimizeOpen((o) => !o);
-                setNewMenuOpen(false);
-              }}
-              className={`flex items-center gap-1.5 px-2.5 py-1.5 rounded-md border text-[12px] font-medium cursor-pointer transition-colors touch-manipulation whitespace-nowrap ${
-                optimizeOpen
-                  ? 'bg-[#e06c4d] border-[#e06c4d] text-white'
-                  : 'bg-[#1a1d24]/92 border-white/[0.1] text-[#d5d9e0] hover:text-white hover:bg-[#232730]'
-              }`}
-              title="Optimize polygons (QEM decimation)"
-            >
-              <Minimize2 className="w-3.5 h-3.5" /> Optimize
-            </button>
-          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setOptimizeOpen((o) => !o);
+              setNewMenuOpen(false);
+            }}
+            className={`flex items-center gap-1.5 min-h-[34px] md:min-h-0 px-2.5 py-1.5 rounded-md border text-[12px] font-medium cursor-pointer transition-colors touch-manipulation shrink-0 whitespace-nowrap ${
+              optimizeOpen ? 'ui-accent' : 'ui-panel hover:bg-[var(--bg-elevated-hover)]'
+            }`}
+            title={t.optimizeTitle}
+          >
+            <Minimize2 className="w-3.5 h-3.5" /> {t.optimizeBtn}
+          </button>
+
+          {/* Mobile-only wireframe & grid quick toggles */}
+          <button
+            type="button"
+            onClick={() => setShowWireframe((v) => !v)}
+            aria-label="Toggle wireframe"
+            className={`md:hidden flex items-center justify-center min-w-[34px] min-h-[34px] rounded-md border cursor-pointer shrink-0 touch-manipulation ${
+              showWireframe ? 'ui-accent' : 'ui-panel'
+            }`}
+          >
+            <Waypoints className="w-3.5 h-3.5" />
+          </button>
+          <button
+            type="button"
+            onClick={() => setShowGrid((v) => !v)}
+            aria-label="Toggle studio grid"
+            className={`md:hidden flex items-center justify-center min-w-[34px] min-h-[34px] rounded-md border cursor-pointer shrink-0 touch-manipulation ${
+              showGrid ? 'ui-chip-active' : 'ui-panel'
+            }`}
+          >
+            <Grid3x3 className="w-3.5 h-3.5" />
+          </button>
         </div>
       </div>
 
-      {/* Top-level New Mesh Menu (outside pointer-events-none / overflow-x-auto) */}
+      {/* Top-level New Mesh Menu */}
       {newMenuOpen && (
         <div
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className="fixed top-[124px] left-5 w-44 rounded-lg bg-[#1a1d24] border border-white/[0.12] shadow-xl py-1 z-40 pointer-events-auto"
+          style={{ top: 'calc(132px + env(safe-area-inset-top, 0px))' }}
+          className="fixed left-3 w-52 max-w-[calc(100vw-24px)] rounded-xl ui-panel-solid border shadow-xl py-1 z-50 pointer-events-auto"
         >
-          {PRIMITIVE_OPTIONS.map((p) => (
+          {PRIMITIVE_IDS.map((id) => (
             <button
-              key={p.id}
+              key={id}
               type="button"
               onClick={() => {
-                viewportRef.current?.loadPrimitive(p.id);
+                viewportRef.current?.loadPrimitive(id);
                 setNewMenuOpen(false);
               }}
-              className="w-full text-left px-3 py-2 text-[12px] text-[#cfd4dc] hover:text-white hover:bg-white/[0.08] cursor-pointer touch-manipulation"
+              className="w-full text-left min-h-[40px] md:min-h-0 px-3.5 md:px-3 py-2 text-[13px] md:text-[12px] ui-text-secondary hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer touch-manipulation"
             >
-              {p.label}
+              {t.primitives[id] || id}
             </button>
           ))}
         </div>
       )}
 
-      {/* Top-level Optimize Polygons Popover (outside pointer-events-none / overflow-x-auto) */}
+      {/* Top-level Optimize Polygons Popover */}
       {optimizeOpen && (
         <div
           role="dialog"
-          aria-label="Optimize Polygons"
+          aria-label={t.optimizeTitle}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
-          className="fixed top-[124px] left-5 w-64 rounded-lg bg-[#1a1d24] border border-white/[0.14] shadow-2xl p-3.5 z-40 pointer-events-auto flex flex-col gap-3"
+          style={{ top: 'calc(132px + env(safe-area-inset-top, 0px))' }}
+          className="fixed left-3 w-72 max-w-[calc(100vw-24px)] rounded-xl ui-panel-solid border shadow-2xl p-4 md:p-3.5 z-50 pointer-events-auto flex flex-col gap-3"
         >
           <div className="flex items-center justify-between gap-2">
-            <span className="text-[12px] font-semibold text-white">Optimize Polygons</span>
+            <span className="text-[12px] font-semibold ui-text">{t.optimizeTitle}</span>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] font-mono tabular-nums text-[#e06c4d]">
-                {Math.round(optimizeRatio * 100)}% keep
+              <span className="text-[11px] font-mono tabular-nums text-[var(--accent)]">
+                {Math.round(optimizeRatio * 100)}% {t.keep}
               </span>
               <button
                 type="button"
                 onClick={() => setOptimizeOpen(false)}
-                aria-label="Close optimize panel"
-                className="p-0.5 rounded text-[#8d94a0] hover:text-white hover:bg-white/[0.08] cursor-pointer"
+                aria-label={t.cancel}
+                className="p-0.5 rounded ui-text-muted hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
               >
                 <X className="w-3.5 h-3.5" />
               </button>
@@ -499,8 +667,8 @@ export function SculptStudio() {
             step={5}
             value={Math.round(optimizeRatio * 100)}
             onChange={(e) => setOptimizeRatio(Number(e.target.value) / 100)}
-            className="w-full accent-[#e06c4d] cursor-pointer"
-            aria-label="Target polygon percentage"
+            className="studio-slider w-full"
+            aria-label={t.optimizeTitle}
           />
 
           <div className="grid grid-cols-4 gap-1">
@@ -509,10 +677,10 @@ export function SculptStudio() {
                 key={val}
                 type="button"
                 onClick={() => setOptimizeRatio(val)}
-                className={`py-1.5 rounded text-[11px] font-mono tabular-nums cursor-pointer touch-manipulation ${
+                className={`py-1.5 rounded border text-[11px] font-mono tabular-nums cursor-pointer touch-manipulation ${
                   Math.abs(optimizeRatio - val) < 0.01
-                    ? 'bg-white/[0.16] text-white border border-white/[0.2]'
-                    : 'bg-white/[0.04] text-[#9aa0ab] hover:text-white border border-transparent'
+                    ? 'ui-chip-active'
+                    : 'ui-chip border-transparent'
                 }`}
               >
                 {Math.round(val * 100)}%
@@ -520,19 +688,19 @@ export function SculptStudio() {
             ))}
           </div>
 
-          <p className="text-[11px] font-mono tabular-nums text-[#9aa0ab]">
+          <p className="text-[11px] font-mono tabular-nums ui-text-muted">
             {stats.triangles.toLocaleString()} → ~
-            {Math.max(12, Math.floor(stats.triangles * optimizeRatio)).toLocaleString()} tris
+            {Math.max(12, Math.floor(stats.triangles * optimizeRatio)).toLocaleString()} {t.tris}
           </p>
 
-          <label className="flex items-center gap-2 text-[12px] text-[#cfd4dc] cursor-pointer select-none">
+          <label className="flex items-center gap-2 text-[12px] ui-text-secondary cursor-pointer select-none">
             <input
               type="checkbox"
               checked={optimizeProtectMask}
               onChange={(e) => setOptimizeProtectMask(e.target.checked)}
-              className="accent-[#e06c4d] w-3.5 h-3.5 cursor-pointer"
+              className="accent-[var(--accent)] w-3.5 h-3.5 cursor-pointer"
             />
-            Preserve masked areas
+            {t.preserveMask}
           </label>
 
           <button
@@ -541,23 +709,23 @@ export function SculptStudio() {
               viewportRef.current?.optimize(optimizeRatio, optimizeProtectMask);
               setOptimizeOpen(false);
             }}
-            className="w-full py-2 rounded-md bg-[#e06c4d] hover:bg-[#eb7e60] text-[12px] font-semibold text-white cursor-pointer transition-colors touch-manipulation"
+            className="w-full py-2 rounded-md ui-accent text-[12px] font-semibold cursor-pointer transition-colors touch-manipulation"
           >
-            Apply Optimization
+            {t.applyOptimize}
           </button>
         </div>
       )}
 
-      {/* Discreet Top-Right Utility Cluster (Undo/Redo, View, Wireframe, Grid) */}
-      <div className="fixed top-16 right-5 z-20 flex flex-col items-end gap-2">
-        <div className="flex items-center gap-1 p-1 rounded-lg bg-[#1a1d24]/92 border border-white/[0.1]">
+      {/* Desktop Top-Right Utility Cluster (Undo/Redo, Wireframe, Grid, Ortho, Reset) */}
+      <div className="hidden md:flex fixed top-16 right-5 z-20 flex-col items-end gap-2">
+        <div className="flex items-center gap-1 p-1 rounded-lg ui-panel border">
           <button
             type="button"
             disabled={!history.canUndo}
             onClick={() => viewportRef.current?.undo()}
             title="Undo (Ctrl+Z)"
             aria-label="Undo"
-            className="p-1.5 rounded-md text-[#cfd4dc] hover:text-white hover:bg-white/[0.08] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            className="p-1.5 rounded-md ui-text-secondary hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           >
             <Undo2 className="w-3.5 h-3.5" />
           </button>
@@ -567,12 +735,12 @@ export function SculptStudio() {
             onClick={() => viewportRef.current?.redo()}
             title="Redo (Ctrl+Y)"
             aria-label="Redo"
-            className="p-1.5 rounded-md text-[#cfd4dc] hover:text-white hover:bg-white/[0.08] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
+            className="p-1.5 rounded-md ui-text-secondary hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer"
           >
             <Redo2 className="w-3.5 h-3.5" />
           </button>
 
-          <div className="w-px h-4 bg-white/[0.1] mx-0.5" />
+          <div className="w-px h-4 ui-divider mx-0.5" />
 
           <button
             type="button"
@@ -581,8 +749,8 @@ export function SculptStudio() {
             aria-label="Toggle wireframe"
             className={`p-1.5 rounded-md cursor-pointer transition-colors ${
               showWireframe
-                ? 'bg-white/[0.16] text-white'
-                : 'text-[#cfd4dc] hover:text-white hover:bg-white/[0.08]'
+                ? 'bg-[var(--bg-elevated-hover)] ui-text'
+                : 'ui-text-secondary hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
             }`}
           >
             <Waypoints className="w-3.5 h-3.5" />
@@ -594,8 +762,8 @@ export function SculptStudio() {
             aria-label="Toggle studio grid"
             className={`p-1.5 rounded-md cursor-pointer transition-colors ${
               showGrid
-                ? 'bg-white/[0.16] text-white'
-                : 'text-[#cfd4dc] hover:text-white hover:bg-white/[0.08]'
+                ? 'bg-[var(--bg-elevated-hover)] ui-text'
+                : 'ui-text-secondary hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)]'
             }`}
           >
             <Grid3x3 className="w-3.5 h-3.5" />
@@ -607,16 +775,10 @@ export function SculptStudio() {
             aria-label="Toggle orthographic projection"
             aria-pressed={isOrtho}
             className={`flex items-center gap-1 px-2 py-1 rounded-md border text-[11px] font-semibold cursor-pointer transition-colors whitespace-nowrap touch-manipulation ${
-              isOrtho
-                ? 'bg-[#e06c4d] border-[#e06c4d] text-white'
-                : 'bg-white/[0.04] border-white/[0.08] text-[#cfd4dc] hover:text-white hover:bg-white/[0.1]'
+              isOrtho ? 'ui-accent' : 'ui-chip'
             }`}
           >
-            {isOrtho ? (
-              <Square className="w-3 h-3" />
-            ) : (
-              <Box className="w-3 h-3" />
-            )}
+            {isOrtho ? <Square className="w-3 h-3" /> : <Box className="w-3 h-3" />}
             <span>{isOrtho ? 'Ortho' : '3D'}</span>
           </button>
 
@@ -625,28 +787,28 @@ export function SculptStudio() {
             onClick={() => viewportRef.current?.resetSculptView()}
             title="Reset camera (F)"
             aria-label="Reset camera"
-            className="p-1.5 rounded-md text-[#cfd4dc] hover:text-white hover:bg-white/[0.08] cursor-pointer"
+            className="p-1.5 rounded-md ui-text-secondary hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
           >
             <RotateCcw className="w-3.5 h-3.5" />
           </button>
         </div>
 
-        {/* Compact camera presets + projection hint */}
-        <div className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-md bg-[#1a1d24]/88 border border-white/[0.08]">
+        {/* Compact camera presets */}
+        <div className="hidden sm:flex items-center gap-0.5 p-0.5 rounded-md ui-panel border">
           {(
             [
-              { id: 'front', label: 'Front' },
-              { id: 'right', label: 'Side' },
-              { id: 'top', label: 'Top' },
-              { id: 'back', label: 'Back' },
-              { id: 'perspective', label: 'Iso' },
+              { id: 'front', label: t.front },
+              { id: 'right', label: t.side },
+              { id: 'top', label: t.top },
+              { id: 'back', label: t.back },
+              { id: 'perspective', label: t.iso },
             ] as { id: CameraPresetId; label: string }[]
           ).map((cam) => (
             <button
               key={cam.id}
               type="button"
               onClick={() => viewportRef.current?.setCameraPreset(cam.id)}
-              className="px-2 py-1 rounded text-[11px] font-medium text-[#9aa0ab] hover:text-white hover:bg-white/[0.08] cursor-pointer whitespace-nowrap"
+              className="px-2 py-1 rounded text-[11px] font-medium ui-text-muted hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer whitespace-nowrap"
             >
               {cam.label}
             </button>
@@ -654,130 +816,141 @@ export function SculptStudio() {
         </div>
       </div>
 
-      {/* Mobile Touch Shortcuts Rail (replacements for Shift, Alt, [, ], camera cycle) */}
-      <div
-        aria-label="Touch shortcuts"
-        className={`md:hidden fixed right-3 z-20 flex flex-col gap-1.5 p-1 rounded-xl bg-[#1a1d24]/92 border border-white/[0.12] shadow-xl transition-all ${
-          dockCollapsed ? 'bottom-16' : 'bottom-[178px]'
-        }`}
-      >
-        <button
-          type="button"
-          onClick={() => setBrush((b) => ({ ...b, invert: !b.invert }))}
-          aria-label="Toggle invert brush (Add / Carve)"
-          title="Invert / Carve (Alt)"
-          className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center text-[9px] font-semibold cursor-pointer touch-manipulation ${
-            brush.invert
-              ? 'bg-[#e06c4d] text-white'
-              : 'text-[#cfd4dc] hover:bg-white/[0.08]'
-          }`}
+      {/* Mobile Bottom Thumb Bar (replaces side rail, natural thumb zone) */}
+      {!mobileSheetOpen && (
+        <div
+          aria-label="Touch shortcuts"
+          className="md:hidden fixed left-2.5 right-2.5 z-20 flex items-center justify-between gap-1 p-1.5 rounded-2xl ui-panel border shadow-xl"
+          style={{ bottom: 'max(10px, env(safe-area-inset-bottom, 0px))' }}
         >
-          <ArrowUpDown className="w-4 h-4" />
-          <span>{brush.invert ? 'Carve' : 'Add'}</span>
-        </button>
+          <button
+            type="button"
+            onClick={() => setMobileSheetOpen(true)}
+            aria-label={t.controlsTitle}
+            aria-expanded={mobileSheetOpen}
+            className="flex-1 min-w-[44px] min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold ui-accent cursor-pointer touch-manipulation"
+          >
+            <SlidersHorizontal className="w-4 h-4" />
+            <span className="truncate max-w-full px-0.5">{t.tools}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() => {
-            setMode('sculpt');
-            setBrush((b) => {
-              if (b.sculptBrush === 'smooth') {
-                return { ...b, sculptBrush: prevBrushRef.current || 'draw' };
+          <button
+            type="button"
+            onClick={() => setBrush((b) => ({ ...b, invert: !b.invert }))}
+            aria-label="Toggle invert brush (Add / Carve)"
+            className={`flex-1 min-w-[42px] min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold cursor-pointer touch-manipulation ${
+              brush.invert
+                ? 'ui-chip-active border'
+                : 'ui-text-secondary hover:bg-[var(--bg-elevated)]'
+            }`}
+          >
+            <ArrowUpDown className="w-4 h-4" />
+            <span>{brush.invert ? t.carve : t.add}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => {
+              setMode('sculpt');
+              setBrush((b) => {
+                if (b.sculptBrush === 'smooth') {
+                  return { ...b, sculptBrush: prevBrushRef.current || 'draw' };
+                }
+                prevBrushRef.current = b.sculptBrush;
+                return { ...b, sculptBrush: 'smooth' };
+              });
+            }}
+            aria-label="Quick Smooth brush"
+            className={`flex-1 min-w-[42px] min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold cursor-pointer touch-manipulation ${
+              mode === 'sculpt' && brush.sculptBrush === 'smooth'
+                ? 'ui-chip-active border'
+                : 'ui-text-secondary hover:bg-[var(--bg-elevated)]'
+            }`}
+          >
+            <Waves className="w-4 h-4" />
+            <span>{t.smooth}</span>
+          </button>
+
+          {/* Compact brush size stepper */}
+          <div className="flex items-center rounded-xl bg-[var(--bg-elevated)] border ui-border px-0.5 min-h-[44px] shrink-0">
+            <button
+              type="button"
+              onClick={() =>
+                setBrush((b) => ({
+                  ...b,
+                  radius: Math.max(0.05, +(b.radius - 0.05).toFixed(2)),
+                }))
               }
-              prevBrushRef.current = b.sculptBrush;
-              return { ...b, sculptBrush: 'smooth' };
-            });
-          }}
-          aria-label="Quick Smooth brush"
-          title="Quick Smooth (Shift)"
-          className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center text-[9px] font-semibold cursor-pointer touch-manipulation ${
-            mode === 'sculpt' && brush.sculptBrush === 'smooth'
-              ? 'bg-[#e06c4d] text-white'
-              : 'text-[#cfd4dc] hover:bg-white/[0.08]'
-          }`}
-        >
-          <Waves className="w-4 h-4" />
-          <span>Smooth</span>
-        </button>
+              aria-label="Decrease brush size"
+              className="w-8 h-10 flex items-center justify-center ui-text-secondary cursor-pointer touch-manipulation"
+            >
+              <Minus className="w-3.5 h-3.5" />
+            </button>
+            <span className="text-[10px] font-mono tabular-nums w-6 text-center ui-text font-semibold">
+              {Math.round(brush.radius * 100)}
+            </span>
+            <button
+              type="button"
+              onClick={() =>
+                setBrush((b) => ({
+                  ...b,
+                  radius: Math.min(0.85, +(b.radius + 0.05).toFixed(2)),
+                }))
+              }
+              aria-label="Increase brush size"
+              className="w-8 h-10 flex items-center justify-center ui-text-secondary cursor-pointer touch-manipulation"
+            >
+              <Plus className="w-3.5 h-3.5" />
+            </button>
+          </div>
 
-        <div className="h-px bg-white/[0.1] mx-1" />
+          <button
+            type="button"
+            onClick={() => {
+              const presets: { id: CameraPresetId; label: string }[] = [
+                { id: 'front', label: t.front },
+                { id: 'right', label: t.side },
+                { id: 'top', label: t.top },
+                { id: 'back', label: t.back },
+                { id: 'perspective', label: '3D' },
+              ];
+              const next = (camIndex + 1) % presets.length;
+              setCamIndex(next);
+              viewportRef.current?.setCameraPreset(presets[next].id);
+              notify(`${t.view}: ${presets[next].label}`);
+            }}
+            aria-label="Cycle camera angle"
+            className="flex-1 min-w-[40px] min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold ui-text-secondary hover:bg-[var(--bg-elevated)] cursor-pointer touch-manipulation"
+          >
+            <Camera className="w-4 h-4" />
+            <span>{t.view}</span>
+          </button>
 
-        <button
-          type="button"
-          onClick={() =>
-            setBrush((b) => ({
-              ...b,
-              radius: Math.min(0.85, +(b.radius + 0.05).toFixed(2)),
-            }))
-          }
-          aria-label="Increase brush size"
-          className="w-10 h-9 rounded-lg flex items-center justify-center text-[#d5d9e0] hover:bg-white/[0.08] active:bg-white/[0.14] cursor-pointer touch-manipulation"
-        >
-          <Plus className="w-4 h-4" />
-        </button>
-        <div className="text-[9px] font-mono text-center text-[#8d94a0] leading-none">
-          {Math.round(brush.radius * 100)}
+          <button
+            type="button"
+            onClick={toggleOrtho}
+            aria-label="Toggle orthographic projection"
+            aria-pressed={isOrtho}
+            className={`flex-1 min-w-[40px] min-h-[44px] rounded-xl flex flex-col items-center justify-center gap-0.5 text-[9.5px] font-semibold cursor-pointer touch-manipulation ${
+              isOrtho
+                ? 'ui-chip-active border'
+                : 'ui-text-secondary hover:bg-[var(--bg-elevated)]'
+            }`}
+          >
+            {isOrtho ? <Square className="w-4 h-4" /> : <Box className="w-4 h-4" />}
+            <span>{isOrtho ? 'Ortho' : '3D'}</span>
+          </button>
         </div>
-        <button
-          type="button"
-          onClick={() =>
-            setBrush((b) => ({
-              ...b,
-              radius: Math.max(0.05, +(b.radius - 0.05).toFixed(2)),
-            }))
-          }
-          aria-label="Decrease brush size"
-          className="w-10 h-9 rounded-lg flex items-center justify-center text-[#d5d9e0] hover:bg-white/[0.08] active:bg-white/[0.14] cursor-pointer touch-manipulation"
-        >
-          <Minus className="w-4 h-4" />
-        </button>
+      )}
 
-        <div className="h-px bg-white/[0.1] mx-1" />
-
-        <button
-          type="button"
-          onClick={() => {
-            const presets: { id: CameraPresetId; label: string }[] = [
-              { id: 'front', label: 'Front' },
-              { id: 'right', label: 'Side' },
-              { id: 'top', label: 'Top' },
-              { id: 'back', label: 'Back' },
-              { id: 'perspective', label: '3D' },
-            ];
-            const next = (camIndex + 1) % presets.length;
-            setCamIndex(next);
-            viewportRef.current?.setCameraPreset(presets[next].id);
-            notify(`View: ${presets[next].label}`);
-          }}
-          aria-label="Cycle camera angle"
-          className="w-10 h-10 rounded-lg flex flex-col items-center justify-center text-[9px] font-semibold text-[#cfd4dc] hover:bg-white/[0.08] cursor-pointer touch-manipulation"
-        >
-          <Camera className="w-4 h-4" />
-          <span>View</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={toggleOrtho}
-          aria-label="Toggle orthographic projection"
-          aria-pressed={isOrtho}
-          title="Toggle Orthographic / 3D (O)"
-          className={`w-10 h-10 rounded-lg flex flex-col items-center justify-center text-[9px] font-semibold cursor-pointer touch-manipulation ${
-            isOrtho
-              ? 'bg-[#e06c4d] text-white'
-              : 'text-[#cfd4dc] hover:bg-white/[0.08]'
-          }`}
-        >
-          {isOrtho ? <Square className="w-4 h-4" /> : <Box className="w-4 h-4" />}
-          <span>{isOrtho ? 'Ortho' : '3D'}</span>
-        </button>
-      </div>
-
-      {/* Collapsible Bottom Control Dock */}
+      {/* Collapsible Left-Side Control Pane (Desktop) / Bottom Sheet (Mobile) */}
       <BottomDock
         mode={mode}
         collapsed={dockCollapsed}
         onToggleCollapse={() => setDockCollapsed((v) => !v)}
+        mobileOpen={mobileSheetOpen}
+        onMobileClose={() => setMobileSheetOpen(false)}
+        t={t}
         brush={brush}
         onBrushChange={(patch) => setBrush((prev) => ({ ...prev, ...patch }))}
         mask={mask}
@@ -787,7 +960,12 @@ export function SculptStudio() {
         onClipToolChange={setClipTool}
         clipPlane={clipPlane}
         onClipPlaneChange={(patch) => setClipPlane((prev) => ({ ...prev, ...patch }))}
-        onApplyClipPlane={() => viewportRef.current?.applyClipPlaneNow()}
+        onApplyClipPlane={() => {
+          const removed = viewportRef.current?.applyClipPlaneNow() ?? 0;
+          if (removed > 0) {
+            setClipPlane((prev) => ({ ...prev, previewCutaway: false }));
+          }
+        }}
         texture={texture}
         onTextureChange={(patch) => setTexture((prev) => ({ ...prev, ...patch }))}
         onFillPaint={(hex) => viewportRef.current?.fillPaintColor(hex)}
@@ -811,6 +989,7 @@ export function SculptStudio() {
         open={exportOpen}
         onClose={() => setExportOpen(false)}
         stats={stats}
+        t={t}
         onExport={handleExport}
         onExportTexturePNG={(name) => {
           viewportRef.current?.exportTexturePNG(name);
@@ -826,10 +1005,10 @@ export function SculptStudio() {
       {toast && (
         <div
           role="status"
-          className={`fixed top-16 left-1/2 -translate-x-1/2 z-40 px-3.5 py-1.5 rounded-md text-[12px] font-medium border shadow-lg pointer-events-none ${
+          className={`fixed bottom-[calc(76px+env(safe-area-inset-bottom,0px))] md:bottom-auto md:top-16 left-1/2 -translate-x-1/2 z-40 max-w-[calc(100vw-24px)] text-center px-3.5 py-1.5 rounded-md text-[12px] font-medium border shadow-lg pointer-events-none ${
             toast.kind === 'error'
               ? 'bg-[#3b1e1c] border-[#e06c4d]/50 text-[#ffd7cf]'
-              : 'bg-[#1a1d24] border-white/[0.14] text-[#f1f3f5]'
+              : 'ui-panel-solid'
           }`}
         >
           {toast.message}

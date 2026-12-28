@@ -4,11 +4,13 @@ import React, { useState } from 'react';
 import { Camera, Download, FileCode, FileImage, X } from 'lucide-react';
 import { estimateFileSize } from '@/lib/sculpt/io';
 import type { ExportOptions, MeshStats } from '@/lib/sculpt/types';
+import type { I18nStrings } from '@/lib/sculpt/preferences';
 
 interface ExportModalProps {
   open: boolean;
   onClose: () => void;
   stats: MeshStats;
+  t: I18nStrings;
   onExport: (options: ExportOptions) => void;
   onExportTexturePNG: (filename: string) => void;
   onCaptureScreenshot: (filename: string) => void;
@@ -20,6 +22,7 @@ export function ExportModal({
   open,
   onClose,
   stats,
+  t,
   onExport,
   onExportTexturePNG,
   onCaptureScreenshot,
@@ -66,8 +69,8 @@ export function ExportModal({
 
   const downloadLabel =
     activeFormat === 'blendPy'
-      ? 'Download .blend Builder (.py)'
-      : `Download .${activeFormat.toUpperCase()}`;
+      ? `${t.export} .blend (.py)`
+      : `${t.export} .${activeFormat.toUpperCase()}`;
 
   const handleDownload = () => {
     onExport({
@@ -87,40 +90,45 @@ export function ExportModal({
 
   return (
     <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4"
+      className="fixed inset-0 z-50 flex items-end sm:items-center justify-center bg-black/60 p-0 sm:p-4"
       role="dialog"
       aria-modal="true"
       aria-labelledby="export-modal-title"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-md rounded-xl bg-[#1a1d24] border border-white/[0.12] shadow-[0_24px_64px_rgba(0,0,0,0.65)] overflow-hidden"
+        className="w-full sm:max-w-md max-h-[90dvh] flex flex-col rounded-t-2xl sm:rounded-xl ui-panel-solid border-t sm:border shadow-2xl overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
+        {/* Mobile sheet drag bar */}
+        <div className="sm:hidden flex justify-center pt-2.5 pb-0.5 shrink-0" aria-hidden="true">
+          <span className="w-10 h-1 rounded-full bg-[var(--border-strong)]" />
+        </div>
+
         {/* Header */}
-        <div className="flex items-center justify-between px-5 py-4 border-b border-white/[0.08]">
-          <div>
-            <h2 id="export-modal-title" className="text-[15px] font-semibold text-white">
-              Export 3D Model
+        <div className="flex items-center justify-between px-4 sm:px-5 py-3 sm:py-4 border-b ui-border shrink-0">
+          <div className="min-w-0">
+            <h2 id="export-modal-title" className="text-[15px] font-semibold ui-text truncate">
+              {t.exportTitle}
             </h2>
-            <p className="text-[12px] text-[#8d94a0] font-mono tabular-nums mt-0.5">
-              {stats.triangles.toLocaleString()} tris · {stats.vertices.toLocaleString()} verts · ~{estSize}
+            <p className="text-[11.5px] sm:text-[12px] ui-text-muted font-mono tabular-nums mt-0.5 truncate">
+              {stats.triangles.toLocaleString()} {t.tris} · {stats.vertices.toLocaleString()} verts · ~{estSize}
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Close export dialog"
-            className="p-1.5 rounded-md text-[#9aa0ab] hover:text-white hover:bg-white/[0.08] cursor-pointer"
+            aria-label={t.cancel}
+            className="min-w-[38px] min-h-[38px] sm:min-w-0 sm:min-h-0 flex items-center justify-center p-1.5 rounded-md ui-text-muted hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer touch-manipulation"
           >
             <X className="w-4 h-4" />
           </button>
         </div>
 
         {/* Body */}
-        <div className="p-5 flex flex-col gap-4">
+        <div className="p-4 sm:p-5 flex flex-col gap-4 overflow-y-auto studio-scroll flex-1">
           {/* Format selector */}
-          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-white/[0.05] border border-white/[0.07]">
+          <div className="grid grid-cols-3 gap-1 p-1 rounded-lg bg-[var(--bg-elevated)] border ui-border">
             {(
               [
                 { id: 'obj', label: 'OBJ' },
@@ -134,8 +142,8 @@ export function ExportModal({
                 onClick={() => setTab(item.id)}
                 className={`py-2 text-[13px] font-semibold rounded-md cursor-pointer transition-colors ${
                   tab === item.id
-                    ? 'bg-[#e06c4d] text-white'
-                    : 'text-[#a2a8b4] hover:text-white'
+                    ? 'ui-accent'
+                    : 'ui-text-secondary hover:text-[var(--text-primary)]'
                 }`}
               >
                 {item.label}
@@ -145,16 +153,16 @@ export function ExportModal({
 
           {/* Filename */}
           <label className="flex flex-col gap-1.5">
-            <span className="text-[12px] font-medium text-[#b8bec9]">File name</span>
-            <div className="flex items-center rounded-md bg-[#121419] border border-white/[0.1] focus-within:border-[#e06c4d] px-3 py-2">
+            <span className="text-[12px] font-medium ui-text-secondary">{t.fileName}</span>
+            <div className="flex items-center rounded-md bg-[var(--bg-elevated)] border ui-border focus-within:border-[var(--accent)] px-3 py-2">
               <input
                 type="text"
                 value={filename}
                 onChange={(e) => setFilename(e.target.value)}
-                className="flex-1 bg-transparent text-[13px] text-white outline-none font-mono"
+                className="flex-1 bg-transparent text-[13px] ui-text outline-none font-mono"
                 placeholder="forma-sculpt"
               />
-              <span className="text-[12px] text-[#7c8390] font-mono ml-2 whitespace-nowrap">
+              <span className="text-[12px] ui-text-muted font-mono ml-2 whitespace-nowrap">
                 {extLabel}
               </span>
             </div>
@@ -164,8 +172,10 @@ export function ExportModal({
           {tab !== 'blender' && (
             <div className="flex flex-col gap-1.5">
               <div className="flex items-center justify-between">
-                <span className="text-[12px] font-medium text-[#b8bec9]">Scale multiplier</span>
-                <span className="text-[11px] font-mono tabular-nums text-[#8d94a0]">
+                <span className="text-[12px] font-medium ui-text-secondary">
+                  {t.scaleMultiplier}
+                </span>
+                <span className="text-[11px] font-mono tabular-nums ui-text-muted">
                   {dimX} × {dimY} × {dimZ} mm
                 </span>
               </div>
@@ -175,10 +185,8 @@ export function ExportModal({
                     key={val}
                     type="button"
                     onClick={() => setScale(val)}
-                    className={`flex-1 py-1.5 rounded-md text-[12px] font-mono tabular-nums cursor-pointer transition-colors ${
-                      scale === val
-                        ? 'bg-white/[0.16] text-white border border-white/[0.22]'
-                        : 'bg-white/[0.04] text-[#9aa0ab] hover:text-white border border-transparent'
+                    className={`flex-1 py-1.5 rounded-md border text-[12px] font-mono tabular-nums cursor-pointer transition-colors ${
+                      scale === val ? 'ui-chip-active' : 'ui-chip border-transparent'
                     }`}
                   >
                     {val}×
@@ -190,7 +198,7 @@ export function ExportModal({
 
           {/* Format-specific options */}
           {tab === 'obj' && (
-            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t border-white/[0.07]">
+            <div className="grid grid-cols-2 gap-2.5 pt-2 border-t ui-border">
               {[
                 { label: 'Vertex normals', checked: includeNormals, onChange: setIncludeNormals },
                 { label: 'UV coordinates', checked: includeUVs, onChange: setIncludeUVs },
@@ -199,13 +207,13 @@ export function ExportModal({
               ].map((opt) => (
                 <label
                   key={opt.label}
-                  className="flex items-center gap-2 text-[12px] text-[#cfd4dc] cursor-pointer"
+                  className="flex items-center gap-2 text-[12px] ui-text-secondary cursor-pointer"
                 >
                   <input
                     type="checkbox"
                     checked={opt.checked}
                     onChange={(e) => opt.onChange(e.target.checked)}
-                    className="accent-[#e06c4d] w-3.5 h-3.5 rounded"
+                    className="accent-[var(--accent)] w-3.5 h-3.5 rounded"
                   />
                   {opt.label}
                 </label>
@@ -214,15 +222,13 @@ export function ExportModal({
           )}
 
           {tab === 'stl' && (
-            <div className="flex flex-col gap-2.5 pt-2 border-t border-white/[0.07]">
+            <div className="flex flex-col gap-2.5 pt-2 border-t ui-border">
               <div className="flex items-center gap-2">
                 <button
                   type="button"
                   onClick={() => setStlBinary(true)}
-                  className={`flex-1 py-1.5 rounded-md text-[12px] font-medium cursor-pointer ${
-                    stlBinary
-                      ? 'bg-white/[0.14] text-white'
-                      : 'bg-white/[0.04] text-[#9aa0ab] hover:text-white'
+                  className={`flex-1 py-1.5 rounded-md border text-[12px] font-medium cursor-pointer ${
+                    stlBinary ? 'ui-chip-active' : 'ui-chip border-transparent'
                   }`}
                 >
                   Binary (Compact)
@@ -230,30 +236,28 @@ export function ExportModal({
                 <button
                   type="button"
                   onClick={() => setStlBinary(false)}
-                  className={`flex-1 py-1.5 rounded-md text-[12px] font-medium cursor-pointer ${
-                    !stlBinary
-                      ? 'bg-white/[0.14] text-white'
-                      : 'bg-white/[0.04] text-[#9aa0ab] hover:text-white'
+                  className={`flex-1 py-1.5 rounded-md border text-[12px] font-medium cursor-pointer ${
+                    !stlBinary ? 'ui-chip-active' : 'ui-chip border-transparent'
                   }`}
                 >
                   ASCII (Readable)
                 </button>
               </div>
-              <label className="flex items-center gap-2 text-[12px] text-[#cfd4dc] cursor-pointer">
+              <label className="flex items-center gap-2 text-[12px] ui-text-secondary cursor-pointer">
                 <input
                   type="checkbox"
                   checked={zUp}
                   onChange={(e) => setZUp(e.target.checked)}
-                  className="accent-[#e06c4d] w-3.5 h-3.5 rounded"
+                  className="accent-[var(--accent)] w-3.5 h-3.5 rounded"
                 />
                 Orient Z-up for slicers (PrusaSlicer / Cura / Bambu)
               </label>
-              <label className="flex items-center gap-2 text-[12px] text-[#cfd4dc] cursor-pointer">
+              <label className="flex items-center gap-2 text-[12px] ui-text-secondary cursor-pointer">
                 <input
                   type="checkbox"
                   checked={placeOnPlate}
                   onChange={(e) => setPlaceOnPlate(e.target.checked)}
-                  className="accent-[#e06c4d] w-3.5 h-3.5 rounded"
+                  className="accent-[var(--accent)] w-3.5 h-3.5 rounded"
                 />
                 Place base flat on build plate (Z = 0)
               </label>
@@ -261,15 +265,13 @@ export function ExportModal({
           )}
 
           {tab === 'blender' && (
-            <div className="flex flex-col gap-2.5 pt-2 border-t border-white/[0.07]">
+            <div className="flex flex-col gap-2.5 pt-2 border-t ui-border">
               <div className="grid grid-cols-2 gap-1.5">
                 <button
                   type="button"
                   onClick={() => setBlenderMode('glb')}
-                  className={`flex items-center justify-center gap-1.5 py-2 rounded-md text-[12px] font-medium cursor-pointer transition-colors ${
-                    blenderMode === 'glb'
-                      ? 'bg-white/[0.16] text-white border border-white/[0.22]'
-                      : 'bg-white/[0.04] text-[#9aa0ab] hover:text-white border border-transparent'
+                  className={`flex items-center justify-center gap-1.5 py-2 rounded-md border text-[12px] font-medium cursor-pointer transition-colors ${
+                    blenderMode === 'glb' ? 'ui-chip-active' : 'ui-chip border-transparent'
                   }`}
                 >
                   GLB Binary
@@ -277,23 +279,21 @@ export function ExportModal({
                 <button
                   type="button"
                   onClick={() => setBlenderMode('blendPy')}
-                  className={`flex items-center justify-center gap-1.5 py-2 rounded-md text-[12px] font-medium cursor-pointer transition-colors ${
-                    blenderMode === 'blendPy'
-                      ? 'bg-white/[0.16] text-white border border-white/[0.22]'
-                      : 'bg-white/[0.04] text-[#9aa0ab] hover:text-white border border-transparent'
+                  className={`flex items-center justify-center gap-1.5 py-2 rounded-md border text-[12px] font-medium cursor-pointer transition-colors ${
+                    blenderMode === 'blendPy' ? 'ui-chip-active' : 'ui-chip border-transparent'
                   }`}
                 >
                   <FileCode className="w-3.5 h-3.5" /> .blend Script (.py)
                 </button>
               </div>
               {blenderMode === 'glb' ? (
-                <p className="text-[12px] leading-relaxed text-[#9aa0ab]">
+                <p className="text-[12px] leading-relaxed ui-text-muted">
                   Opens directly in Blender 2.8–4.x via File → Import → glTF 2.0 with geometry, normals, UVs, painted vertex colors, and PBR material intact.
                 </p>
               ) : (
-                <p className="text-[12px] leading-relaxed text-[#9aa0ab]">
-                  Generates a native <span className="font-mono text-[#e6e9ee]">.blend</span> file matching your exact Blender version. Run{' '}
-                  <span className="font-mono text-[#e6e9ee]">
+                <p className="text-[12px] leading-relaxed ui-text-muted">
+                  Generates a native <span className="font-mono ui-text">.blend</span> file matching your exact Blender version. Run{' '}
+                  <span className="font-mono ui-text">
                     blender --background --python {filename || defaultName}_to_blend.py
                   </span>{' '}
                   or open it in Blender’s Scripting workspace.
@@ -303,40 +303,43 @@ export function ExportModal({
           )}
 
           {/* Secondary texture & snapshot exports */}
-          <div className="flex items-center gap-2 pt-2 border-t border-white/[0.07]">
+          <div className="flex items-center gap-2 pt-2 border-t ui-border">
             <button
               type="button"
               onClick={() => onExportTexturePNG(filename || defaultName)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-md bg-white/[0.05] hover:bg-white/[0.1] text-[12px] font-medium text-[#d5d9e0] cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-md border ui-chip text-[12px] font-medium cursor-pointer"
             >
-              <FileImage className="w-3.5 h-3.5" /> Texture PNG
+              <FileImage className="w-3.5 h-3.5" /> {t.texturePng}
             </button>
             <button
               type="button"
               onClick={() => onCaptureScreenshot(filename || defaultName)}
-              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-md bg-white/[0.05] hover:bg-white/[0.1] text-[12px] font-medium text-[#d5d9e0] cursor-pointer"
+              className="flex-1 flex items-center justify-center gap-1.5 py-2 rounded-md border ui-chip text-[12px] font-medium cursor-pointer"
             >
-              <Camera className="w-3.5 h-3.5" /> Render Shot
+              <Camera className="w-3.5 h-3.5" /> {t.renderShot}
             </button>
           </div>
         </div>
 
         {/* Footer */}
-        <div className="flex items-center justify-end gap-2 px-5 py-3.5 border-t border-white/[0.08] bg-[#14171c]">
+        <div
+          className="flex items-center justify-end gap-2 px-4 sm:px-5 py-3.5 border-t ui-border bg-[var(--bg-elevated)] shrink-0"
+          style={{ paddingBottom: 'max(0.875rem, env(safe-area-inset-bottom, 0px))' }}
+        >
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 text-[13px] font-medium text-[#b5bbc6] hover:text-white rounded-md cursor-pointer"
+            className="min-h-[42px] sm:min-h-0 px-4 py-2 text-[13px] font-medium ui-text-secondary hover:text-[var(--text-primary)] rounded-md cursor-pointer touch-manipulation"
           >
-            Cancel
+            {t.cancel}
           </button>
           <button
             type="button"
             onClick={handleDownload}
-            className="flex items-center gap-1.5 px-4 py-2 text-[13px] font-semibold text-white bg-[#e06c4d] hover:bg-[#eb7e60] rounded-md cursor-pointer transition-colors"
+            className="flex-1 sm:flex-none min-h-[42px] sm:min-h-0 flex items-center justify-center gap-1.5 px-4 py-2 text-[13px] font-semibold ui-accent rounded-md cursor-pointer transition-colors touch-manipulation"
           >
-            <Download className="w-4 h-4" />
-            {downloadLabel}
+            <Download className="w-4 h-4 shrink-0" />
+            <span className="truncate">{downloadLabel}</span>
           </button>
         </div>
       </div>

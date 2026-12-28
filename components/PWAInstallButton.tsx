@@ -82,9 +82,9 @@ export function PWAInstallButton() {
         type="button"
         onClick={install}
         title="Install Forma Sculpt app"
-        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[12px] font-medium text-[#e6e9ee] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+        className="flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 text-[12px] font-medium ui-chip border rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
       >
-        <Download className="w-3.5 h-3.5 text-[#e06c4d]" />
+        <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
         <span className="hidden sm:inline">Install</span>
       </button>
     );
@@ -97,9 +97,9 @@ export function PWAInstallButton() {
           type="button"
           onClick={() => setShowIOSGuide(true)}
           title="Install on iPhone or iPad"
-          className="flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-medium text-[#e6e9ee] bg-white/[0.08] hover:bg-white/[0.14] border border-white/[0.12] rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
+          className="flex items-center gap-1.5 px-2.5 py-1.5 text-[12px] font-medium ui-chip border rounded-md transition-colors whitespace-nowrap shrink-0 cursor-pointer touch-manipulation"
         >
-          <Download className="w-3.5 h-3.5 text-[#e06c4d]" />
+          <Download className="w-3.5 h-3.5 text-[var(--accent)]" />
           <span className="hidden sm:inline">Install</span>
         </button>
 
@@ -112,13 +112,13 @@ export function PWAInstallButton() {
             onClick={() => setShowIOSGuide(false)}
           >
             <div
-              className="w-full max-w-sm rounded-xl bg-[#1a1d24] border border-white/[0.12] shadow-2xl p-5 flex flex-col gap-3"
+              className="w-full max-w-sm rounded-xl ui-panel-solid border shadow-2xl p-5 flex flex-col gap-3"
               onClick={(e) => e.stopPropagation()}
             >
               <div className="flex items-center justify-between">
                 <h2
                   id="ios-install-title"
-                  className="text-[15px] font-semibold text-white"
+                  className="text-[15px] font-semibold ui-text"
                 >
                   Install Forma Sculpt
                 </h2>
@@ -126,17 +126,17 @@ export function PWAInstallButton() {
                   type="button"
                   onClick={() => setShowIOSGuide(false)}
                   aria-label="Close"
-                  className="p-1 rounded-md text-[#9aa0ab] hover:text-white hover:bg-white/[0.08] cursor-pointer"
+                  className="p-1 rounded-md ui-text-muted hover:text-[var(--text-primary)] hover:bg-[var(--bg-elevated)] cursor-pointer"
                 >
                   <X className="w-4 h-4" />
                 </button>
               </div>
-              <p className="text-[13px] leading-relaxed text-[#b8bec9]">
+              <p className="text-[13px] leading-relaxed ui-text-secondary">
                 Add Forma Sculpt to your Home Screen for full-screen offline sculpting:
               </p>
-              <ol className="text-[13px] leading-relaxed text-[#e6e9ee] space-y-2 pl-4 list-decimal">
+              <ol className="text-[13px] leading-relaxed ui-text space-y-2 pl-4 list-decimal">
                 <li>
-                  Tap the <span className="inline-flex items-center gap-1 font-semibold"><Share className="w-3.5 h-3.5 inline text-[#e06c4d]" /> Share</span> button in Safari.
+                  Tap the <span className="inline-flex items-center gap-1 font-semibold"><Share className="w-3.5 h-3.5 inline text-[var(--accent)]" /> Share</span> button in Safari.
                 </li>
                 <li>
                   Scroll down and tap <span className="font-semibold">Add to Home Screen</span>.
@@ -145,7 +145,7 @@ export function PWAInstallButton() {
               <button
                 type="button"
                 onClick={() => setShowIOSGuide(false)}
-                className="mt-1 w-full py-2 rounded-md bg-[#e06c4d] hover:bg-[#eb7e60] text-[13px] font-semibold text-white cursor-pointer"
+                className="mt-1 w-full py-2 rounded-md ui-accent text-[13px] font-semibold cursor-pointer"
               >
                 Got it
               </button>

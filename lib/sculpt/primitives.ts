@@ -117,9 +117,37 @@ export function generateSphericalUVs(geo: THREE.BufferGeometry): void {
  * Builds vertex neighbor adjacency lists for smooth/pinch/mask-blur/cavity ops.
  */
 export function buildAdjacency(geometry: THREE.BufferGeometry): Int32Array[] {
-  const count = geometry.getAttribute('position').count;
+  const posAttr = geometry.getAttribute('position');
+  const count = posAttr.count;
   const sets: Set<number>[] = new Array(count);
   for (let i = 0; i < count; i++) sets[i] = new Set();
+
+  // Map coincident split-normal vertices (e.g. crisp clay cut seams) to one shared neighbor bucket
+  const posGroups = new Map<string, number[]>();
+  const groupIdMap = new Map<string, number>();
+  const vertGroup = new Int32Array(count);
+  let nextGroupId = 0;
+  for (let i = 0; i < count; i++) {
+    const key = `${Math.round(posAttr.getX(i) * 4000)}_${Math.round(
+      posAttr.getY(i) * 4000
+    )}_${Math.round(posAttr.getZ(i) * 4000)}`;
+    let grp = posGroups.get(key);
+    let gid = groupIdMap.get(key);
+    if (!grp || gid === undefined) {
+      grp = [];
+      gid = nextGroupId++;
+      posGroups.set(key, grp);
+      groupIdMap.set(key, gid);
+    }
+    grp.push(i);
+    vertGroup[i] = gid;
+  }
+
+  const addEdge = (a: number, b: number) => {
+    if (a === b) return;
+    sets[a].add(b);
+    sets[b].add(a);
+  };
 
   const index = geometry.getIndex();
   if (index) {
@@ -128,21 +156,29 @@ export function buildAdjacency(geometry: THREE.BufferGeometry): Int32Array[] {
       const a = arr[i];
       const b = arr[i + 1];
       const c = arr[i + 2];
-      sets[a].add(b);
-      sets[a].add(c);
-      sets[b].add(a);
-      sets[b].add(c);
-      sets[c].add(a);
-      sets[c].add(b);
+      addEdge(a, b);
+      addEdge(b, c);
+      addEdge(c, a);
     }
   } else {
     for (let i = 0; i < count; i += 3) {
-      sets[i].add(i + 1);
-      sets[i].add(i + 2);
-      sets[i + 1].add(i);
-      sets[i + 1].add(i + 2);
-      sets[i + 2].add(i);
-      sets[i + 2].add(i + 1);
+      addEdge(i, i + 1);
+      addEdge(i + 1, i + 2);
+      addEdge(i + 2, i);
+    }
+  }
+
+  // Share neighbors across coincident seam vertices so smoothing never splits hard-edge cuts
+  for (const grp of posGroups.values()) {
+    if (grp.length <= 1) continue;
+    const merged = new Set<number>();
+    for (const v of grp) {
+      for (const n of sets[v]) {
+        if (vertGroup[n] !== vertGroup[v]) merged.add(n);
+      }
+    }
+    for (const v of grp) {
+      sets[v] = new Set(merged);
     }
   }
 
@@ -177,6 +213,95 @@ export function syncDisplayColors(meshData: SculptMeshData, showMask = true): vo
 }
 
 /**
+ * Flips triangle winding (b <-> c) on closed meshes whose signed volume is negative
+ * so imported inside-out .obj/.stl/.glb shells render as solid outward clay.
+ */
+function ensureOutwardWinding(geo: THREE.BufferGeometry): void {
+  const posAttr = geo.getAttribute('position') as THREE.BufferAttribute | undefined;
+  if (!posAttr || posAttr.count < 12) return;
+  const pos = posAttr.array as Float32Array;
+  const idx = geo.getIndex();
+  const triCount = idx ? idx.count / 3 : posAttr.count / 3;
+  if (triCount < 4) return;
+
+  const checkClosed = triCount <= 60000;
+  const edgeCounts = checkClosed ? new Map<string, number>() : null;
+  const pk = (vi: number) =>
+    `${Math.round(pos[vi * 3] * 2000)}_${Math.round(pos[vi * 3 + 1] * 2000)}_${Math.round(pos[vi * 3 + 2] * 2000)}`;
+
+  let vol = 0;
+  for (let t = 0; t < triCount; t++) {
+    const a = idx ? idx.getX(t * 3) : t * 3;
+    const b = idx ? idx.getX(t * 3 + 1) : t * 3 + 1;
+    const c = idx ? idx.getX(t * 3 + 2) : t * 3 + 2;
+    const ax = pos[a * 3], ay = pos[a * 3 + 1], az = pos[a * 3 + 2];
+    const bx = pos[b * 3], by = pos[b * 3 + 1], bz = pos[b * 3 + 2];
+    const cx = pos[c * 3], cy = pos[c * 3 + 1], cz = pos[c * 3 + 2];
+    vol +=
+      (ax * (by * cz - bz * cy) +
+        ay * (bz * cx - bx * cz) +
+        az * (bx * cy - by * cx)) /
+      6;
+    if (edgeCounts) {
+      const ka = pk(a), kb = pk(b), kc = pk(c);
+      const ek = (u: string, v: string) => (u < v ? `${u}|${v}` : `${v}|${u}`);
+      const e1 = ek(ka, kb), e2 = ek(kb, kc), e3 = ek(kc, ka);
+      edgeCounts.set(e1, (edgeCounts.get(e1) || 0) + 1);
+      edgeCounts.set(e2, (edgeCounts.get(e2) || 0) + 1);
+      edgeCounts.set(e3, (edgeCounts.get(e3) || 0) + 1);
+    }
+  }
+  if (vol >= -1e-4) return;
+
+  if (edgeCounts && edgeCounts.size > 0) {
+    let open = 0;
+    for (const cnt of edgeCounts.values()) if (cnt === 1) open++;
+    if (open > edgeCounts.size * 0.05) return;
+  }
+
+  if (idx) {
+    const arr = idx.array as Uint16Array | Uint32Array;
+    for (let t = 0; t < triCount; t++) {
+      const tmp = arr[t * 3 + 1];
+      arr[t * 3 + 1] = arr[t * 3 + 2];
+      arr[t * 3 + 2] = tmp;
+    }
+    idx.needsUpdate = true;
+  } else {
+    const uvAttr = geo.getAttribute('uv') as THREE.BufferAttribute | undefined;
+    const colAttr = geo.getAttribute('color') as THREE.BufferAttribute | undefined;
+    for (let t = 0; t < triCount; t++) {
+      const b = t * 3 + 1;
+      const c = t * 3 + 2;
+      for (let k = 0; k < 3; k++) {
+        const tmp = pos[b * 3 + k];
+        pos[b * 3 + k] = pos[c * 3 + k];
+        pos[c * 3 + k] = tmp;
+      }
+      if (uvAttr) {
+        const ua = uvAttr.array as Float32Array;
+        for (let k = 0; k < 2; k++) {
+          const tmp = ua[b * 2 + k];
+          ua[b * 2 + k] = ua[c * 2 + k];
+          ua[c * 2 + k] = tmp;
+        }
+      }
+      if (colAttr) {
+        const ca = colAttr.array as Float32Array;
+        for (let k = 0; k < 3; k++) {
+          const tmp = ca[b * 3 + k];
+          ca[b * 3 + k] = ca[c * 3 + k];
+          ca[c * 3 + k] = tmp;
+        }
+      }
+    }
+    posAttr.needsUpdate = true;
+    if (uvAttr) uvAttr.needsUpdate = true;
+    if (colAttr) colAttr.needsUpdate = true;
+  }
+}
+
+/**
  * Wraps a welded BufferGeometry in SculptMeshData with normalized studio bounds.
  */
 export function createSculptMeshData(
@@ -207,6 +332,7 @@ export function createSculptMeshData(
     weldedGeo.translate(0, -minY + 0.08, 0);
   }
 
+  ensureOutwardWinding(weldedGeo);
   weldedGeo.computeVertexNormals();
   weldedGeo.computeBoundingBox();
   weldedGeo.computeBoundingSphere();

@@ -32,21 +32,107 @@
   </script>
 
   <style>
-    :root {
+    :root, [data-theme="dark"] {
       color-scheme: dark;
       --bg-canvas: #16181d;
       --bg-viewport: #191c22;
-      --bg-surface: rgba(24, 27, 33, 0.95);
-      --bg-elevated: #22262e;
-      --border-subtle: rgba(255, 255, 255, 0.08);
-      --border-strong: rgba(255, 255, 255, 0.16);
+      --bg-surface: rgba(24, 27, 33, 0.94);
+      --bg-panel-solid: #1a1d24;
+      --bg-elevated: rgba(255, 255, 255, 0.06);
+      --bg-elevated-hover: rgba(255, 255, 255, 0.13);
+      --border-subtle: rgba(255, 255, 255, 0.09);
+      --border-strong: rgba(255, 255, 255, 0.18);
       --text-primary: #f1f3f5;
-      --text-secondary: #9aa0ab;
-      --text-muted: #727985;
+      --text-secondary: #cfd4dc;
+      --text-muted: #9aa0ab;
       --accent: #e06c4d;
       --accent-hover: #eb7e60;
+      --slider-track: rgba(255, 255, 255, 0.18);
+      --slider-thumb: #f1f3f5;
+      --slider-border: #16181d;
+      --panel-shadow: 0 14px 40px rgba(0, 0, 0, 0.48);
       --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
       --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
+    }
+    [data-theme="light"] {
+      color-scheme: light;
+      --bg-canvas: #e4e8ef;
+      --bg-viewport: #e4e8ef;
+      --bg-surface: rgba(248, 250, 252, 0.95);
+      --bg-panel-solid: #f8fafc;
+      --bg-elevated: rgba(15, 23, 42, 0.06);
+      --bg-elevated-hover: rgba(15, 23, 42, 0.12);
+      --border-subtle: rgba(15, 23, 42, 0.11);
+      --border-strong: rgba(15, 23, 42, 0.22);
+      --text-primary: #0f172a;
+      --text-secondary: #334155;
+      --text-muted: #64748b;
+      --accent: #d85a3a;
+      --accent-hover: #c94e2f;
+      --slider-track: rgba(15, 23, 42, 0.2);
+      --slider-thumb: #0f172a;
+      --slider-border: #f8fafc;
+      --panel-shadow: 0 10px 30px rgba(15, 23, 42, 0.14);
+    }
+    [data-theme="ocean"] {
+      color-scheme: dark;
+      --bg-canvas: #0c1c2c;
+      --bg-viewport: #0c1c2c;
+      --bg-surface: rgba(13, 31, 48, 0.94);
+      --bg-panel-solid: #0f2538;
+      --bg-elevated: rgba(56, 189, 248, 0.1);
+      --bg-elevated-hover: rgba(56, 189, 248, 0.18);
+      --border-subtle: rgba(125, 211, 252, 0.14);
+      --border-strong: rgba(125, 211, 252, 0.26);
+      --text-primary: #e0f2fe;
+      --text-secondary: #bae6fd;
+      --text-muted: #7cb6d6;
+      --accent: #0ea5e9;
+      --accent-hover: #38bdf8;
+      --slider-track: rgba(125, 211, 252, 0.24);
+      --slider-thumb: #e0f2fe;
+      --slider-border: #0c1c2c;
+      --panel-shadow: 0 14px 40px rgba(3, 10, 20, 0.55);
+    }
+    [data-theme="sunset"] {
+      color-scheme: dark;
+      --bg-canvas: #22151c;
+      --bg-viewport: #22151c;
+      --bg-surface: rgba(40, 23, 32, 0.94);
+      --bg-panel-solid: #2d1a24;
+      --bg-elevated: rgba(251, 146, 60, 0.1);
+      --bg-elevated-hover: rgba(251, 146, 60, 0.2);
+      --border-subtle: rgba(253, 186, 116, 0.14);
+      --border-strong: rgba(253, 186, 116, 0.28);
+      --text-primary: #fff1f2;
+      --text-secondary: #fecdd3;
+      --text-muted: #d69ca8;
+      --accent: #f43f5e;
+      --accent-hover: #fb7185;
+      --slider-track: rgba(253, 186, 116, 0.24);
+      --slider-thumb: #fff1f2;
+      --slider-border: #22151c;
+      --panel-shadow: 0 14px 40px rgba(18, 6, 12, 0.55);
+    }
+    [data-theme="forest"] {
+      color-scheme: dark;
+      --bg-canvas: #11201a;
+      --bg-viewport: #11201a;
+      --bg-surface: rgba(18, 36, 29, 0.94);
+      --bg-panel-solid: #152b22;
+      --bg-elevated: rgba(52, 211, 153, 0.1);
+      --bg-elevated-hover: rgba(52, 211, 153, 0.2);
+      --border-subtle: rgba(110, 231, 183, 0.14);
+      --border-strong: rgba(110, 231, 183, 0.26);
+      --text-primary: #ecfdf5;
+      --text-secondary: #a7f3d0;
+      --text-muted: #7ab89b;
+      --accent: #10b981;
+      --accent-hover: #34d399;
+      --slider-track: rgba(110, 231, 183, 0.24);
+      --slider-thumb: #ecfdf5;
+      --slider-border: #11201a;
+      --panel-shadow: 0 14px 40px rgba(4, 16, 10, 0.55);
     }
 
     * { box-sizing: border-box; margin: 0; padding: 0; }
@@ -137,10 +223,11 @@
       display: flex;
       align-items: center;
       justify-content: space-between;
-      gap: 24px;
-      padding: 0 20px;
-      background: rgba(24, 27, 33, 0.94);
+      gap: 16px;
+      padding: 0 16px;
+      background: var(--bg-surface);
       border-bottom: 1px solid var(--border-subtle);
+      box-shadow: var(--panel-shadow);
     }
 
     .brand-btn {
@@ -149,7 +236,7 @@
       gap: 8px;
       background: none;
       border: none;
-      color: #f3f5f7;
+      color: var(--text-primary);
       font-size: 15px;
       font-weight: 600;
       letter-spacing: -0.015em;
@@ -170,22 +257,63 @@
       gap: 6px;
       flex-shrink: 0;
     }
+    .theme-wrap { position: relative; }
+    .theme-menu {
+      position: absolute;
+      top: calc(100% + 6px);
+      right: 0;
+      width: 156px;
+      padding: 6px;
+      border-radius: 9px;
+      background: var(--bg-panel-solid);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--panel-shadow);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      z-index: 50;
+    }
+    .theme-menu.open { display: flex; }
+    .theme-opt {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      width: 100%;
+      padding: 6px 8px;
+      border: none;
+      border-radius: 6px;
+      background: transparent;
+      color: var(--text-secondary);
+      font-size: 12px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+    }
+    .theme-opt:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .theme-opt.active { background: var(--bg-elevated-hover); color: var(--text-primary); }
+    .theme-swatch {
+      width: 13px;
+      height: 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      flex-shrink: 0;
+    }
     .install-btn {
       display: none;
       align-items: center;
       gap: 6px;
       padding: 6px 11px;
       border-radius: 6px;
-      border: 1px solid rgba(255,255,255,0.12);
-      background: rgba(255,255,255,0.08);
-      color: #e6e9ee;
+      border: 1px solid var(--border-subtle);
+      background: var(--bg-elevated);
+      color: var(--text-primary);
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
     }
     .install-btn.show { display: inline-flex; }
-    .install-btn:hover { background: rgba(255,255,255,0.14); }
+    .install-btn:hover { background: var(--bg-elevated-hover); }
     #offline-pill {
       display: none;
       position: fixed;
@@ -228,8 +356,8 @@
       transition: background 140ms ease, color 140ms ease;
     }
 
-    .mode-btn:hover { color: #eef0f4; background: rgba(255,255,255,0.05); }
-    .mode-btn.active { color: #fff; background: rgba(255,255,255,0.09); }
+    .mode-btn:hover { color: var(--text-primary); background: var(--bg-elevated); }
+    .mode-btn.active { color: var(--text-primary); background: var(--bg-elevated-hover); }
     .mode-btn.active::after {
       content: "";
       position: absolute;
@@ -264,11 +392,11 @@
     .hud-left {
       position: fixed;
       top: 64px;
-      left: 20px;
+      left: 12px;
       z-index: 25;
       display: flex;
       flex-direction: column;
-      gap: 8px;
+      gap: 6px;
       pointer-events: none;
     }
 
@@ -277,12 +405,13 @@
       align-items: center;
       gap: 8px;
       font-size: 12px;
-      color: #b8bec9;
+      color: var(--text-muted);
       pointer-events: auto;
+      padding: 0 2px;
     }
 
-    .mesh-meta strong { color: #eef0f4; font-weight: 600; }
-    .mesh-meta .sep { color: #565d6a; }
+    .mesh-meta strong { color: var(--text-primary); font-weight: 600; }
+    .mesh-meta .sep { opacity: 0.45; }
     .mono { font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
 
     .left-actions {
@@ -298,9 +427,9 @@
       gap: 6px;
       padding: 6px 10px;
       border-radius: 6px;
-      background: rgba(26, 29, 36, 0.94);
+      background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
-      color: #d5d9e0;
+      color: var(--text-secondary);
       font-size: 12px;
       font-weight: 500;
       cursor: pointer;
@@ -308,21 +437,22 @@
       transition: background 140ms ease, color 140ms ease;
     }
 
-    .chip-btn:hover { background: #262a33; color: #fff; }
+    .chip-btn:hover { background: var(--bg-elevated-hover); color: var(--text-primary); }
+    .chip-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
 
     .dropdown-wrap { position: relative; }
     .dropdown-menu {
       position: absolute;
       top: calc(100% + 6px);
       left: 0;
-      width: 172px;
+      width: 176px;
       padding: 4px;
-      background: #1a1d24;
+      background: var(--bg-panel-solid);
       border: 1px solid var(--border-strong);
       border-radius: 8px;
-      box-shadow: 0 14px 36px rgba(0,0,0,0.55);
+      box-shadow: var(--panel-shadow);
       display: none;
-      z-index: 40;
+      z-index: 50;
     }
     .dropdown-menu.open { display: block; }
     .dropdown-item {
@@ -331,19 +461,19 @@
       text-align: left;
       padding: 6px 10px;
       font-size: 12px;
-      color: #cfd4dc;
+      color: var(--text-secondary);
       background: none;
       border: none;
       border-radius: 5px;
       cursor: pointer;
     }
-    .dropdown-item:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .dropdown-item:hover { background: var(--bg-elevated); color: var(--text-primary); }
 
     /* Top-right utility cluster */
     .hud-right {
       position: fixed;
       top: 64px;
-      right: 20px;
+      right: 14px;
       z-index: 25;
       display: flex;
       flex-direction: column;
@@ -357,8 +487,9 @@
       gap: 2px;
       padding: 4px;
       border-radius: 8px;
-      background: rgba(26, 29, 36, 0.94);
+      background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
+      box-shadow: var(--panel-shadow);
     }
 
     .icon-btn {
@@ -370,13 +501,13 @@
       border: none;
       border-radius: 6px;
       background: transparent;
-      color: #cfd4dc;
+      color: var(--text-secondary);
       cursor: pointer;
       transition: background 140ms ease, color 140ms ease;
     }
 
-    .icon-btn:hover:not(:disabled) { background: rgba(255,255,255,0.08); color: #fff; }
-    .icon-btn.active { background: rgba(255,255,255,0.16); color: #fff; }
+    .icon-btn:hover:not(:disabled) { background: var(--bg-elevated); color: var(--text-primary); }
+    .icon-btn.active { background: var(--bg-elevated-hover); color: var(--text-primary); }
     .icon-btn:disabled { opacity: 0.32; cursor: not-allowed; }
 
     .v-div {
@@ -393,8 +524,9 @@
       gap: 2px;
       padding: 3px;
       border-radius: 7px;
-      background: rgba(26, 29, 36, 0.9);
+      background: var(--bg-surface);
       border: 1px solid var(--border-subtle);
+      box-shadow: var(--panel-shadow);
     }
 
     .cam-btn {
@@ -402,14 +534,14 @@
       border: none;
       border-radius: 5px;
       background: transparent;
-      color: var(--text-secondary);
+      color: var(--text-muted);
       font-size: 11px;
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
     }
 
-    .cam-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .cam-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
 
     /* Toast */
     #toast {
@@ -420,12 +552,12 @@
       z-index: 45;
       padding: 6px 14px;
       border-radius: 6px;
-      background: #1a1d24;
+      background: var(--bg-panel-solid);
       border: 1px solid var(--border-strong);
-      color: #f1f3f5;
+      color: var(--text-primary);
       font-size: 12px;
       font-weight: 500;
-      box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+      box-shadow: var(--panel-shadow);
       pointer-events: none;
       opacity: 0;
       transition: opacity 160ms ease;
@@ -433,135 +565,147 @@
     #toast.show { opacity: 1; }
     #toast.error { background: #3b1e1c; border-color: rgba(224,108,77,0.55); color: #ffd7cf; }
 
-    /* Collapsible Bottom Dock */
+    /* Collapsible Left-Side Controls Pane */
     .dock-shell {
       position: fixed;
-      bottom: 16px;
-      left: 50%;
-      width: min(960px, 95vw);
+      top: 124px;
+      left: 12px;
+      bottom: 12px;
+      width: min(256px, 82vw);
+      max-height: calc(100vh - 136px);
       z-index: 30;
       display: flex;
       flex-direction: column;
-      align-items: center;
-      pointer-events: none;
-      transform: translate(-50%, 0);
-      transition: transform 220ms cubic-bezier(0.16, 1, 0.3, 1);
+      border-radius: 12px;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--panel-shadow);
+      overflow: hidden;
+      transition: transform 200ms cubic-bezier(0.16, 1, 0.3, 1);
     }
 
     .dock-shell.collapsed {
-      transform: translate(-50%, calc(100% - 30px));
+      bottom: auto;
+      width: auto;
+      max-height: none;
     }
 
     .dock-shell.dragging { transition: none; }
 
     .dock-header {
-      pointer-events: auto;
-      display: inline-flex;
+      display: flex;
       align-items: center;
-      margin-bottom: 4px;
-      border-radius: 6px 6px 0 0;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      border-bottom: none;
-      background: rgba(26, 29, 36, 0.96);
-      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+      justify-content: space-between;
+      gap: 4px;
+      padding: 7px 8px;
+      border-bottom: 1px solid var(--border-subtle);
       cursor: grab;
       user-select: none;
       touch-action: none;
+      flex-shrink: 0;
     }
-    .dock-shell.dragging .dock-header { cursor: grabbing; border-color: rgba(224, 108, 77, 0.6); }
-    .dock-shell.collapsed.moved .dock-header { border-radius: 6px; border-bottom: 1px solid rgba(255, 255, 255, 0.12); }
-    .dock-shell.collapsed.moved .dock-panel { display: none; }
-    .dock-shell.collapsed:not(.moved) .dock-panel { pointer-events: none; }
+    .dock-shell.collapsed .dock-header { border-bottom: none; }
+    .dock-shell.dragging .dock-header { cursor: grabbing; }
+    .dock-shell.collapsed .dock-panel { display: none; }
 
     .dock-grip {
       display: inline-flex;
       align-items: center;
-      padding: 5px 4px 5px 9px;
-      color: #7c8390;
+      gap: 5px;
+      color: var(--text-muted);
+      font-size: 12px;
+      font-weight: 600;
     }
-    .dock-header:hover .dock-grip { color: #c5cad3; }
 
     .dock-toggle {
       display: inline-flex;
       align-items: center;
-      gap: 6px;
-      padding: 5px 11px 5px 4px;
+      gap: 4px;
+      padding: 3px 6px;
       border: none;
+      border-radius: 5px;
       background: none;
-      color: #c5cad3;
+      color: var(--text-muted);
       font-size: 11px;
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
     }
-    .dock-toggle:hover { color: #fff; }
+    .dock-toggle:hover { color: var(--text-primary); background: var(--bg-elevated); }
 
     .dock-reset {
       display: none;
       align-items: center;
       justify-content: center;
-      padding: 5px 8px 5px 6px;
+      padding: 4px;
       border: none;
-      border-left: 1px solid rgba(255, 255, 255, 0.08);
+      border-radius: 5px;
       background: none;
-      color: #8d94a0;
+      color: var(--text-muted);
       cursor: pointer;
     }
     .dock-shell.moved .dock-reset { display: inline-flex; }
-    .dock-reset:hover { color: #fff; }
+    .dock-reset:hover { color: var(--text-primary); background: var(--bg-elevated); }
 
     .dock-panel {
-      width: 100%;
-      pointer-events: auto;
-      background: var(--bg-surface);
-      border: 1px solid var(--border-subtle);
-      border-radius: 12px;
-      padding: 12px 16px;
-      box-shadow: 0 14px 40px rgba(0, 0, 0, 0.5);
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
     }
+    .dock-panel::-webkit-scrollbar { width: 4px; }
+    .dock-panel::-webkit-scrollbar-thumb { background: var(--border-strong); border-radius: 999px; }
 
     .dock-row {
       display: flex;
-      align-items: center;
-      justify-content: space-between;
-      gap: 12px;
-      overflow-x: auto;
+      flex-direction: column;
+      align-items: stretch;
+      gap: 8px;
     }
-
-    .dock-row.wrap { flex-wrap: wrap; }
+    .dock-row.wrap { flex-wrap: nowrap; }
     .dock-row + .dock-row {
       margin-top: 10px;
       padding-top: 10px;
-      border-top: 1px solid rgba(255,255,255,0.07);
+      border-top: 1px solid var(--border-subtle);
     }
 
     .btn-group {
       display: flex;
+      flex-wrap: wrap;
       align-items: center;
       gap: 4px;
     }
+    #brush-buttons, #material-buttons {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 4px;
+      width: 100%;
+    }
+    .dock-row .v-div { display: none; }
 
     .tool-btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 5px;
-      padding: 6px 10px;
+      padding: 6px 8px;
       border: 1px solid transparent;
       border-radius: 6px;
       background: transparent;
-      color: #c2c7d0;
-      font-size: 12px;
+      color: var(--text-secondary);
+      font-size: 11.5px;
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
-      flex-shrink: 0;
       transition: background 140ms ease, color 140ms ease;
     }
-    .tool-btn:hover { background: rgba(255,255,255,0.07); color: #fff; }
-    .tool-btn.active { background: var(--accent); color: #fff; }
-    .tool-btn.subtle-active { background: rgba(255,255,255,0.14); color: #fff; border-color: rgba(255,255,255,0.2); }
-    .tool-btn.surface { background: rgba(255,255,255,0.06); color: #d8dce3; }
-    .tool-btn.surface:hover { background: rgba(255,255,255,0.13); color: #fff; }
+    .tool-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .tool-btn.active { background: var(--accent); border-color: var(--accent); color: #fff; }
+    .tool-btn.subtle-active { background: var(--bg-elevated-hover); color: var(--text-primary); border-color: var(--border-strong); }
+    .tool-btn.surface { background: var(--bg-elevated); color: var(--text-secondary); border-color: var(--border-subtle); }
+    .tool-btn.surface:hover { background: var(--bg-elevated-hover); color: var(--text-primary); }
 
     .sym-btn {
       width: 28px;
@@ -569,57 +713,56 @@
       border-radius: 6px;
       border: 1px solid transparent;
       background: transparent;
-      color: #7e8490;
+      color: var(--text-muted);
       font-family: var(--font-mono);
       font-size: 11px;
       font-weight: 600;
       cursor: pointer;
     }
-    .sym-btn:hover { background: rgba(255,255,255,0.06); color: #fff; }
-    .sym-btn.active { background: rgba(255,255,255,0.16); color: #fff; border-color: rgba(255,255,255,0.22); }
+    .sym-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
+    .sym-btn.active { background: var(--bg-elevated-hover); color: var(--text-primary); border-color: var(--border-strong); }
 
     .segmented {
       display: inline-flex;
       align-items: center;
       padding: 2px;
       border-radius: 6px;
-      background: rgba(255,255,255,0.05);
-      border: 1px solid rgba(255,255,255,0.07);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
     }
 
     .seg-btn {
       display: inline-flex;
       align-items: center;
+      justify-content: center;
       gap: 4px;
-      padding: 4px 10px;
+      padding: 4px 8px;
       border: none;
       border-radius: 4px;
       background: transparent;
-      color: #8c929e;
+      color: var(--text-muted);
       font-size: 11px;
       font-weight: 500;
       cursor: pointer;
       white-space: nowrap;
     }
-    .seg-btn:hover { color: #fff; }
-    .seg-btn.active { background: rgba(255,255,255,0.15); color: #fff; }
+    .seg-btn:hover { color: var(--text-primary); }
+    .seg-btn.active { background: var(--bg-elevated-hover); color: var(--text-primary); }
 
     .slider-label {
       display: flex;
       align-items: center;
-      gap: 10px;
-      flex: 1;
-      min-width: 140px;
-      max-width: 210px;
-      font-size: 12px;
-      color: var(--text-secondary);
+      gap: 8px;
+      width: 100%;
+      font-size: 11.5px;
+      color: var(--text-muted);
     }
 
     .slider-val {
       font-family: var(--font-mono);
       font-variant-numeric: tabular-nums;
       font-size: 11px;
-      color: #d5d9e0;
+      color: var(--text-secondary);
       width: 34px;
       text-align: right;
       flex-shrink: 0;
@@ -632,40 +775,41 @@
       height: 18px;
       background: transparent;
       cursor: pointer;
+      min-width: 60px;
     }
     input[type="range"].studio-slider::-webkit-slider-runnable-track {
       height: 3px;
       border-radius: 999px;
-      background: rgba(255,255,255,0.18);
+      background: var(--slider-track);
     }
     input[type="range"].studio-slider::-webkit-slider-thumb {
       -webkit-appearance: none;
       width: 12px;
       height: 12px;
       border-radius: 999px;
-      background: #f1f3f5;
-      border: 2px solid #16181d;
+      background: var(--slider-thumb);
+      border: 2px solid var(--slider-border);
       margin-top: -4.5px;
-      box-shadow: 0 0 0 1px rgba(255,255,255,0.28);
+      box-shadow: 0 0 0 1px var(--border-strong);
     }
     input[type="range"].studio-slider::-moz-range-track {
       height: 3px;
       border-radius: 999px;
-      background: rgba(255,255,255,0.18);
+      background: var(--slider-track);
     }
     input[type="range"].studio-slider::-moz-range-thumb {
       width: 12px;
       height: 12px;
       border-radius: 999px;
-      background: #f1f3f5;
-      border: 2px solid #16181d;
+      background: var(--slider-thumb);
+      border: 2px solid var(--slider-border);
     }
 
     .swatch-dot {
       width: 12px;
       height: 12px;
       border-radius: 999px;
-      border: 1px solid rgba(255,255,255,0.25);
+      border: 1px solid rgba(0,0,0,0.25);
       flex-shrink: 0;
     }
 
@@ -673,34 +817,33 @@
       width: 20px;
       height: 20px;
       border-radius: 999px;
-      border: 1px solid rgba(255,255,255,0.2);
+      border: 1px solid rgba(0,0,0,0.25);
       cursor: pointer;
       flex-shrink: 0;
     }
     .paint-swatch.active {
-      box-shadow: 0 0 0 2px #181b21, 0 0 0 4px var(--accent);
+      box-shadow: 0 0 0 2px var(--bg-panel-solid), 0 0 0 4px var(--accent);
     }
 
     .studio-select {
-      background: #232730;
-      border: 1px solid rgba(255,255,255,0.12);
+      background: var(--bg-panel-solid);
+      border: 1px solid var(--border-strong);
       border-radius: 6px;
       padding: 5px 8px;
-      color: #e6e9ee;
+      color: var(--text-primary);
       font-size: 11px;
       cursor: pointer;
+      width: 100%;
     }
 
     .dock-hint {
-      margin-top: 8px;
-      padding-top: 6px;
-      border-top: 1px solid rgba(255,255,255,0.05);
-      text-align: center;
-      font-size: 11px;
+      margin-top: auto;
+      padding-top: 8px;
+      border-top: 1px solid var(--border-subtle);
+      text-align: left;
+      font-size: 10.5px;
+      line-height: 1.45;
       color: var(--text-muted);
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
     }
 
     /* Export Modal */
@@ -720,10 +863,11 @@
       width: 100%;
       max-width: 440px;
       border-radius: 12px;
-      background: #1a1d24;
-      border: 1px solid rgba(255,255,255,0.12);
-      box-shadow: 0 24px 64px rgba(0,0,0,0.65);
+      background: var(--bg-panel-solid);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--panel-shadow);
       overflow: hidden;
+      color: var(--text-primary);
     }
 
     .modal-head {
@@ -733,8 +877,8 @@
       padding: 16px 20px;
       border-bottom: 1px solid var(--border-subtle);
     }
-    .modal-head h2 { font-size: 15px; font-weight: 600; color: #fff; }
-    .modal-head p { font-size: 12px; color: #8d94a0; margin-top: 2px; }
+    .modal-head h2 { font-size: 15px; font-weight: 600; color: var(--text-primary); }
+    .modal-head p { font-size: 12px; color: var(--text-muted); margin-top: 2px; }
 
     .modal-body {
       padding: 20px;
@@ -758,18 +902,19 @@
     .opt-popover {
       display: none;
       position: fixed;
-      top: 124px;
-      left: 20px;
+      top: 122px;
+      left: 12px;
       width: 260px;
       padding: 14px;
       border-radius: 10px;
-      background: #1a1d24;
-      border: 1px solid rgba(255,255,255,0.14);
-      box-shadow: 0 20px 52px rgba(0,0,0,0.62);
+      background: var(--bg-panel-solid);
+      border: 1px solid var(--border-strong);
+      box-shadow: var(--panel-shadow);
       z-index: 45;
       pointer-events: auto;
       flex-direction: column;
       gap: 12px;
+      color: var(--text-primary);
     }
     .opt-popover.open { display: flex; }
 
@@ -783,25 +928,24 @@
       display: none;
       position: fixed;
       right: 12px;
-      bottom: 184px;
+      bottom: 16px;
       z-index: 22;
       flex-direction: column;
       gap: 6px;
       padding: 5px;
       border-radius: 12px;
-      background: rgba(26,29,36,0.92);
-      border: 1px solid rgba(255,255,255,0.12);
-      box-shadow: 0 12px 32px rgba(0,0,0,0.45);
-      transition: bottom 0.18s ease;
+      background: var(--bg-surface);
+      border: 1px solid var(--border-subtle);
+      box-shadow: var(--panel-shadow);
     }
-    .touch-rail.dock-collapsed { bottom: 62px; }
+    .touch-rail.dock-collapsed { bottom: 16px; }
     .touch-btn {
       width: 40px;
       height: 40px;
       border-radius: 8px;
       border: none;
       background: transparent;
-      color: #cfd4dc;
+      color: var(--text-secondary);
       font-size: 9px;
       font-weight: 600;
       display: flex;
@@ -812,17 +956,17 @@
       cursor: pointer;
       touch-action: manipulation;
     }
-    .touch-btn:hover { background: rgba(255,255,255,0.08); color: #fff; }
+    .touch-btn:hover { background: var(--bg-elevated); color: var(--text-primary); }
     .touch-btn.active { background: var(--accent); color: #fff; }
     .touch-btn.sm { height: 34px; }
     .touch-val {
       font-family: var(--font-mono);
       font-size: 9px;
-      color: #8d94a0;
+      color: var(--text-muted);
       text-align: center;
       line-height: 1;
     }
-    .touch-sep { height: 1px; background: rgba(255,255,255,0.1); margin: 0 4px; }
+    .touch-sep { height: 1px; background: var(--border-subtle); margin: 0 4px; }
 
     button, .chip-btn, .tool-btn, .icon-btn, .seg-btn, .sym-btn, .cam-btn {
       touch-action: manipulation;
@@ -833,26 +977,26 @@
       align-items: center;
       padding: 8px 12px;
       border-radius: 6px;
-      background: #121419;
-      border: 1px solid rgba(255,255,255,0.1);
+      background: var(--bg-elevated);
+      border: 1px solid var(--border-subtle);
     }
     .input-box input {
       flex: 1;
       background: transparent;
       border: none;
-      color: #fff;
+      color: var(--text-primary);
       font-family: var(--font-mono);
       font-size: 13px;
       outline: none;
     }
-    .input-box span { color: #7c8390; font-family: var(--font-mono); font-size: 12px; margin-left: 8px; }
+    .input-box span { color: var(--text-muted); font-family: var(--font-mono); font-size: 12px; margin-left: 8px; }
 
     .check-row {
       display: flex;
       align-items: center;
       gap: 8px;
       font-size: 12px;
-      color: #cfd4dc;
+      color: var(--text-secondary);
       cursor: pointer;
     }
     .check-row input { accent-color: var(--accent); width: 14px; height: 14px; }
@@ -863,7 +1007,7 @@
       gap: 8px;
       padding: 14px 20px;
       border-top: 1px solid var(--border-subtle);
-      background: #14171c;
+      background: var(--bg-elevated);
     }
 
     .btn-ghost {
@@ -871,12 +1015,12 @@
       border: none;
       border-radius: 6px;
       background: transparent;
-      color: #b5bbc6;
+      color: var(--text-secondary);
       font-size: 13px;
       font-weight: 500;
       cursor: pointer;
     }
-    .btn-ghost:hover { color: #fff; }
+    .btn-ghost:hover { color: var(--text-primary); }
 
     .hidden { display: none !important; }
 
@@ -890,7 +1034,6 @@
       .hud-left .btn-group::-webkit-scrollbar { display: none; }
       .hud-right { right: 12px; }
       .opt-popover { left: 12px; width: min(260px, calc(100vw - 24px)); }
-      .dock-shell { padding-bottom: env(safe-area-inset-bottom, 0px); }
     }
   </style>
 </head>
@@ -922,15 +1065,28 @@
       <span>Forma Sculpt</span>
     </button>
     <nav class="mode-nav" aria-label="Studio modes">
-      <button type="button" class="mode-btn active" data-mode="sculpt" title="Sculpt mode (S)">Sculpt</button>
-      <button type="button" class="mode-btn" data-mode="mask" title="Mask mode (M)">Mask</button>
-      <button type="button" class="mode-btn" data-mode="clip" title="Clip mode (C)">Clip</button>
-      <button type="button" class="mode-btn" data-mode="texture" title="Texture mode (T)">Texture</button>
+      <button type="button" class="mode-btn active" data-mode="sculpt" title="Sculpt (S) · Tab / Q / E">Sculpt</button>
+      <button type="button" class="mode-btn" data-mode="mask" title="Mask (M) · Tab / Q / E">Mask</button>
+      <button type="button" class="mode-btn" data-mode="clip" title="Clip (C) · Tab / Q / E">Clip</button>
+      <button type="button" class="mode-btn" data-mode="texture" title="Texture (T)">Texture</button>
     </nav>
     <div class="topbar-actions">
+      <div class="theme-wrap">
+        <button type="button" class="chip-btn" id="theme-btn" title="Theme" aria-label="Theme" aria-expanded="false">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="6.5" r=".5" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".5" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".5" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".5" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.926 0 1.648-.746 1.648-1.688 0-.437-.18-.835-.437-1.125-.29-.289-.438-.652-.438-1.125a1.64 1.64 0 0 1 1.668-1.668h1.996c3.051 0 5.555-2.503 5.555-5.554C21.965 6.012 17.461 2 12 2z"/></svg>
+        </button>
+        <div class="theme-menu" id="theme-menu" role="menu">
+          <button type="button" class="theme-opt active" data-theme-id="dark"><span class="theme-swatch" style="background:#191c22;"></span><span data-theme-label="dark">Dark</span></button>
+          <button type="button" class="theme-opt" data-theme-id="light"><span class="theme-swatch" style="background:#e8ecf2;"></span><span data-theme-label="light">Light</span></button>
+          <button type="button" class="theme-opt" data-theme-id="ocean"><span class="theme-swatch" style="background:#0d4f73;"></span><span data-theme-label="ocean">Ocean</span></button>
+          <button type="button" class="theme-opt" data-theme-id="sunset"><span class="theme-swatch" style="background:#a8434f;"></span><span data-theme-label="sunset">Sunset</span></button>
+          <button type="button" class="theme-opt" data-theme-id="forest"><span class="theme-swatch" style="background:#266149;"></span><span data-theme-label="forest">Forest</span></button>
+        </div>
+      </div>
+      <button type="button" class="chip-btn mono" id="lang-btn" title="Language" aria-label="Language" style="padding:6px 8px;font-size:11px;font-weight:600;">TR</button>
       <button type="button" class="install-btn" id="pwa-install-btn" title="Install Forma Sculpt">
-        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="#e06c4d" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
-        <span>Install</span>
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" x2="12" y1="15" y2="3"/></svg>
+        <span id="pwa-install-label">Install</span>
       </button>
       <button type="button" class="btn-primary" id="open-export-btn">Export</button>
     </div>
@@ -1075,18 +1231,21 @@
     </button>
   </div>
 
-  <!-- Collapsible Bottom Control Dock -->
+  <!-- Collapsible Left-Side Controls Pane -->
   <div class="dock-shell" id="dock-shell">
     <div class="dock-header" id="dock-header" title="Drag to move window · Double-click to reset position">
       <span class="dock-grip" aria-hidden="true">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="9" r="1"/><circle cx="15" cy="9" r="1"/><circle cx="9" cy="15" r="1"/><circle cx="15" cy="15" r="1"/></svg>
+        <span id="dock-title-label">Controls</span>
       </span>
-      <button type="button" class="dock-toggle" id="dock-toggle" title='Toggle controls (" or H) · Drag tab to move'>
-        <span id="dock-toggle-label">Hide Controls</span>
-      </button>
-      <button type="button" class="dock-reset" id="dock-reset-btn" title="Reset window position" aria-label="Reset controls position">
-        <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
-      </button>
+      <div style="display:flex;align-items:center;gap:2px;">
+        <button type="button" class="dock-reset" id="dock-reset-btn" title="Reset window position" aria-label="Reset controls position">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg>
+        </button>
+        <button type="button" class="dock-toggle" id="dock-toggle" title='Toggle controls (" or H) · Drag header to move'>
+          <span id="dock-toggle-label">Hide</span>
+        </button>
+      </div>
     </div>
     <div class="dock-panel">
       <!-- SCULPT PANEL -->
@@ -1372,6 +1531,8 @@
       materialId: 'terracotta',
       bumpPattern: 'clay',
       bumpIntensity: 0.3,
+      theme: 'dark',
+      lang: 'en',
       lighting: 'studio',
       wireframe: false,
       grid: true,
@@ -1532,7 +1693,9 @@
       geo.setAttribute('uv', new THREE.BufferAttribute(uvs, 2));
     }
     function buildAdjacency(geo) {
-      const count = geo.getAttribute('position').count;
+      const posAttr = geo.getAttribute('position');
+      const pos = posAttr.array;
+      const count = posAttr.count;
       const sets = Array.from({ length: count }, () => new Set());
       const idx = geo.getIndex();
       if (idx) {
@@ -1541,6 +1704,41 @@
           sets[a[i]].add(a[i+1]).add(a[i+2]);
           sets[a[i+1]].add(a[i]).add(a[i+2]);
           sets[a[i+2]].add(a[i]).add(a[i+1]);
+        }
+      }
+      // Link coincident split-normal vertices (sharp clay cut seams) so smoothing stays crack-free
+      const posGroups = [];
+      const groupIdMap = new Map();
+      const vertGroup = new Int32Array(count);
+      let hasSplits = false;
+      for (let i = 0; i < count; i++) {
+        const i3 = i * 3;
+        const key = `${Math.round(pos[i3] * 4000)}_${Math.round(pos[i3 + 1] * 4000)}_${Math.round(pos[i3 + 2] * 4000)}`;
+        let gid = groupIdMap.get(key);
+        if (gid === undefined) {
+          gid = posGroups.length;
+          groupIdMap.set(key, gid);
+          posGroups.push([i]);
+        } else {
+          posGroups[gid].push(i);
+          hasSplits = true;
+        }
+        vertGroup[i] = gid;
+      }
+      if (hasSplits) {
+        for (let g = 0; g < posGroups.length; g++) {
+          const grp = posGroups[g];
+          if (grp.length < 2) continue;
+          const merged = new Set();
+          for (let k = 0; k < grp.length; k++) {
+            for (const nb of sets[grp[k]]) {
+              if (vertGroup[nb] !== g) merged.add(nb);
+            }
+          }
+          for (let k = 0; k < grp.length; k++) {
+            const dst = sets[grp[k]];
+            for (const nb of merged) dst.add(nb);
+          }
         }
       }
       return sets.map((s) => Int32Array.from(s));
@@ -1558,6 +1756,57 @@
       }
       attr.needsUpdate = true;
     }
+    function ensureOutwardWinding(geo) {
+      const posAttr = geo.getAttribute('position');
+      if (!posAttr || posAttr.count < 12) return;
+      const pos = posAttr.array;
+      const idx = geo.getIndex();
+      const triCount = idx ? idx.count / 3 : posAttr.count / 3;
+      if (triCount < 4) return;
+      const edgeCounts = new Map();
+      const pk = (vi) => `${Math.round(pos[vi*3]*2000)}_${Math.round(pos[vi*3+1]*2000)}_${Math.round(pos[vi*3+2]*2000)}`;
+      let vol = 0;
+      for (let t = 0; t < triCount; t++) {
+        const a = idx ? idx.getX(t*3) : t*3, b = idx ? idx.getX(t*3+1) : t*3+1, c = idx ? idx.getX(t*3+2) : t*3+2;
+        const ax=pos[a*3], ay=pos[a*3+1], az=pos[a*3+2];
+        const bx=pos[b*3], by=pos[b*3+1], bz=pos[b*3+2];
+        const cx=pos[c*3], cy=pos[c*3+1], cz=pos[c*3+2];
+        vol += (ax*(by*cz-bz*cy) + ay*(bz*cx-bx*cz) + az*(bx*cy-by*cx)) / 6;
+        if (triCount <= 60000) {
+          const ka = pk(a), kb = pk(b), kc = pk(c);
+          const ek = (u, v) => u < v ? `${u}|${v}` : `${v}|${u}`;
+          const e1 = ek(ka, kb), e2 = ek(kb, kc), e3 = ek(kc, ka);
+          edgeCounts.set(e1, (edgeCounts.get(e1) || 0) + 1);
+          edgeCounts.set(e2, (edgeCounts.get(e2) || 0) + 1);
+          edgeCounts.set(e3, (edgeCounts.get(e3) || 0) + 1);
+        }
+      }
+      if (vol >= -1e-4) return;
+      if (edgeCounts.size > 0) {
+        let open = 0;
+        for (const cnt of edgeCounts.values()) if (cnt === 1) open++;
+        if (open > edgeCounts.size * 0.05) return;
+      }
+      if (idx) {
+        const arr = idx.array;
+        for (let t = 0; t < triCount; t++) {
+          const tmp = arr[t*3+1]; arr[t*3+1] = arr[t*3+2]; arr[t*3+2] = tmp;
+        }
+        idx.needsUpdate = true;
+      } else {
+        const uvAttr = geo.getAttribute('uv');
+        const colAttr = geo.getAttribute('color');
+        for (let t = 0; t < triCount; t++) {
+          const b = t*3+1, c = t*3+2;
+          for (let k = 0; k < 3; k++) { const tmp = pos[b*3+k]; pos[b*3+k] = pos[c*3+k]; pos[c*3+k] = tmp; }
+          if (uvAttr) { const ua = uvAttr.array; for (let k = 0; k < 2; k++) { const tmp = ua[b*2+k]; ua[b*2+k] = ua[c*2+k]; ua[c*2+k] = tmp; } }
+          if (colAttr) { const ca = colAttr.array; for (let k = 0; k < 3; k++) { const tmp = ca[b*3+k]; ca[b*3+k] = ca[c*3+k]; ca[c*3+k] = tmp; } }
+        }
+        posAttr.needsUpdate = true;
+        if (uvAttr) uvAttr.needsUpdate = true;
+        if (colAttr) colAttr.needsUpdate = true;
+      }
+    }
     function createMeshData(geo, name, normalize = true, existingColors = null, existingMasks = null) {
       if (normalize) {
         geo.computeBoundingBox();
@@ -1570,6 +1819,7 @@
         geo.computeBoundingBox();
         geo.translate(0, -geo.boundingBox.min.y + 0.08, 0);
       }
+      ensureOutwardWinding(geo);
       geo.computeVertexNormals();
       geo.computeBoundingBox();
       geo.computeBoundingSphere();
@@ -1875,7 +2125,7 @@
       requestRender();
     }
 
-    const hemiLight = new THREE.HemisphereLight('#bfd3f2', '#2f2924', 0.85); scene.add(hemiLight);
+    const hemiLight = new THREE.HemisphereLight('#c8daf5', '#4a4139', 0.96); scene.add(hemiLight);
     const keyLight = new THREE.DirectionalLight('#ffeedb', 2.1);
     keyLight.position.set(4.5, 6.2, 4.8);
     keyLight.castShadow = !isSoftwareGl;
@@ -1887,7 +2137,7 @@
     rimLight.position.set(-4.2, 3.4, -4.5); scene.add(rimLight);
 
     const floorGroup = new THREE.Group();
-    const grid = new THREE.GridHelper(12, 24, 0x3b4250, 0x242933);
+    let grid = new THREE.GridHelper(12, 24, 0x3b4250, 0x242933);
     (Array.isArray(grid.material) ? grid.material : [grid.material]).forEach(m => { m.transparent = true; m.opacity = 0.55; m.depthWrite = false; });
     floorGroup.add(grid);
     const ringGeo = new THREE.RingGeometry(1.18, 1.21, 96); ringGeo.rotateX(-Math.PI / 2);
@@ -1918,10 +2168,40 @@
     const wireOverlay = new THREE.Mesh(meshData.geometry, wireMat); wireOverlay.visible = false; scene.add(wireOverlay);
 
     const clipThreePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), -0.55);
+    const stencilBackMat = new THREE.MeshBasicMaterial({
+      depthWrite: false, depthTest: false, colorWrite: false, side: THREE.BackSide,
+      clippingPlanes: [clipThreePlane], stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilFail: THREE.IncrementWrapStencilOp, stencilZFail: THREE.IncrementWrapStencilOp, stencilZPass: THREE.IncrementWrapStencilOp,
+    });
+    const stencilBackMesh = new THREE.Mesh(meshData.geometry, stencilBackMat);
+    stencilBackMesh.renderOrder = 1; stencilBackMesh.visible = false; stencilBackMesh.frustumCulled = false;
+    const stencilFrontMat = new THREE.MeshBasicMaterial({
+      depthWrite: false, depthTest: false, colorWrite: false, side: THREE.FrontSide,
+      clippingPlanes: [clipThreePlane], stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilFail: THREE.DecrementWrapStencilOp, stencilZFail: THREE.DecrementWrapStencilOp, stencilZPass: THREE.DecrementWrapStencilOp,
+    });
+    const stencilFrontMesh = new THREE.Mesh(meshData.geometry, stencilFrontMat);
+    stencilFrontMesh.renderOrder = 1; stencilFrontMesh.visible = false; stencilFrontMesh.frustumCulled = false;
+    sculptMesh.add(stencilBackMesh, stencilFrontMesh);
+    const clipCapMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(MATERIAL_PRESETS[0].baseColor).lerp(new THREE.Color('#d8cec4'), 0.14),
+      roughness: 0.88, metalness: 0.02, side: THREE.FrontSide,
+      stencilWrite: true, stencilRef: 0, stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.ReplaceStencilOp, stencilZFail: THREE.ReplaceStencilOp, stencilZPass: THREE.ReplaceStencilOp,
+    });
+    const clipCapMesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), clipCapMat);
+    clipCapMesh.renderOrder = 2; clipCapMesh.visible = false; clipCapMesh.receiveShadow = !isSoftwareGl;
+    clipCapMesh.onAfterRender = (r) => { r.clearStencil(); };
+    scene.add(clipCapMesh);
+
     const clipGroup = new THREE.Group(); clipGroup.visible = false;
     const cpGeo = new THREE.PlaneGeometry(2.8, 2.8);
     const clipMesh = new THREE.Mesh(cpGeo, new THREE.MeshBasicMaterial({ color: 0xe06c4d, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false }));
+    clipMesh.renderOrder = 3;
     const clipBorder = new THREE.LineSegments(new THREE.EdgesGeometry(cpGeo), new THREE.LineBasicMaterial({ color: 0xe06c4d, transparent: true, opacity: 0.85 }));
+    clipBorder.renderOrder = 3;
     clipGroup.add(clipMesh, clipBorder); scene.add(clipGroup);
 
     const cursorGroup = new THREE.Group(); cursorGroup.visible = false;
@@ -1965,6 +2245,26 @@
           if (camera.position.distanceTo(camGoalPos) < 0.01 && controls.target.distanceTo(camGoalTgt) < 0.01) {
             camera.position.copy(camGoalPos); controls.target.copy(camGoalTgt); camAnim = false;
           } else more = true;
+        }
+        if (detachedChunks.length > 0) {
+          for (let i = detachedChunks.length - 1; i >= 0; i--) {
+            const dc = detachedChunks[i];
+            dc.age += dt;
+            dc.vel.y -= 3.2 * dt;
+            dc.mesh.position.addScaledVector(dc.vel, dt);
+            dc.mesh.rotation.x += dc.rotVel.x * dt;
+            dc.mesh.rotation.y += dc.rotVel.y * dt;
+            dc.mesh.rotation.z += dc.rotVel.z * dt;
+            const t = dc.age / dc.maxAge;
+            dc.mat.opacity = Math.max(0, 1 - t * t);
+            if (dc.age >= dc.maxAge) {
+              scene.remove(dc.mesh);
+              dc.mesh.geometry.dispose();
+              dc.mat.dispose();
+              detachedChunks.splice(i, 1);
+            }
+          }
+          if (detachedChunks.length > 0) more = true;
         }
         if (controls.update() && !isSoftwareGl && controls.enableDamping) more = true;
         renderer.render(scene, camera);
@@ -2043,6 +2343,7 @@
     function applyMeshData(next, resetTf = true) {
       const old = sculptMesh.geometry;
       meshData = next; sculptMesh.geometry = next.geometry; wireOverlay.geometry = next.geometry;
+      stencilBackMesh.geometry = next.geometry; stencilFrontMesh.geometry = next.geometry;
       if (resetTf) { sculptMesh.position.set(0,0,0); sculptMesh.rotation.set(0,0,0); sculptMesh.scale.set(1,1,1); }
       syncColors(meshData); updateShadowSize(); updateStatsUI();
       if (old && old !== next.geometry) old.dispose();
@@ -2084,11 +2385,17 @@
         clipGroup.position.set(0, 1.05, cp.offset);
         clipThreePlane.set(new THREE.Vector3(0, 0, cp.invert ? -1 : 1), cp.invert ? cp.offset : -cp.offset);
       }
-      if (cp.enabled && cp.cutaway) {
-        material.clippingPlanes = [clipThreePlane]; wireMat.clippingPlanes = [clipThreePlane]; material.side = THREE.DoubleSide;
+      const showCap = !!(cp.enabled && cp.cutaway);
+      if (showCap) {
+        material.clippingPlanes = [clipThreePlane]; wireMat.clippingPlanes = [clipThreePlane]; material.side = THREE.FrontSide;
+        clipCapMesh.position.copy(clipGroup.position).addScaledVector(clipThreePlane.normal, 0.0005);
+        clipCapMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 0, 1), clipThreePlane.normal.clone().negate());
+        clipCapMat.color.copy(customTex ? new THREE.Color('#cfc6bd') : material.color).lerp(new THREE.Color('#d8cec4'), 0.14);
+        clipCapMat.needsUpdate = true;
       } else {
         material.clippingPlanes = []; wireMat.clippingPlanes = []; material.side = THREE.FrontSide;
       }
+      stencilBackMesh.visible = showCap; stencilFrontMesh.visible = showCap; clipCapMesh.visible = showCap;
       material.needsUpdate = true; requestRender();
     }
 
@@ -2232,6 +2539,31 @@
       positionCursor(hit);
     });
 
+    const detachedChunks = [];
+    function spawnDetachedChunks(chunks) {
+      if (!chunks || !chunks.length) return;
+      const wq = new THREE.Quaternion(); sculptMesh.getWorldQuaternion(wq);
+      for (const chunk of chunks) {
+        chunk.geometry.computeVertexNormals();
+        const mat = new THREE.MeshStandardMaterial({
+          color: material.color.clone().lerp(new THREE.Color('#e06c4d'), 0.32),
+          roughness: 0.72, metalness: 0.08, transparent: true, opacity: 0.96,
+        });
+        const m = new THREE.Mesh(chunk.geometry, mat);
+        m.position.copy(sculptMesh.position); m.quaternion.copy(sculptMesh.quaternion); m.scale.copy(sculptMesh.scale);
+        m.castShadow = !isSoftwareGl; scene.add(m);
+        const dir = chunk.direction.clone().applyQuaternion(wq).normalize();
+        if (dir.lengthSq() < 1e-6) dir.set(0, 1, 0);
+        const vel = dir.multiplyScalar(1.35); vel.y += 0.45;
+        detachedChunks.push({
+          mesh: m, vel,
+          rotVel: new THREE.Vector3((Math.random()-0.5)*2.1, (Math.random()-0.5)*1.4, (Math.random()-0.5)*2.1),
+          age: 0, maxAge: 0.75, mat,
+        });
+      }
+      requestRender();
+    }
+
     function signedArea2D(pts) {
       let a = 0;
       for (let i = 0; i < pts.length; i++) {
@@ -2246,8 +2578,27 @@
       const c3 = (au - cu)*(pv - cv) - (av - cv)*(pu - cu);
       return c1 >= -1e-9 && c2 >= -1e-9 && c3 >= -1e-9;
     }
-    function earClipLoop(pts, loopVerts) {
+    function pointInPoly2D(pu, pv, poly) {
+      let inside = false;
+      for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+        const xi = poly[i].u, yi = poly[i].v, xj = poly[j].u, yj = poly[j].v;
+        if ((yi > pv) !== (yj > pv) && pu < ((xj - xi) * (pv - yi)) / (yj - yi + 1e-18) + xi) inside = !inside;
+      }
+      return inside;
+    }
+    function cleanLoop2D(pts, verts) {
+      const oP = [], oV = [];
+      for (let i = 0; i < pts.length; i++) {
+        if (oP.length && Math.hypot(pts[i].u - oP[oP.length-1].u, pts[i].v - oP[oP.length-1].v) < 1e-6) continue;
+        oP.push(pts[i]); oV.push(verts[i]);
+      }
+      while (oP.length > 2 && Math.hypot(oP[0].u - oP[oP.length-1].u, oP[0].v - oP[oP.length-1].v) < 1e-6) { oP.pop(); oV.pop(); }
+      return { pts: oP, verts: oV };
+    }
+    function earClipLoop(ptsRaw, loopVertsRaw) {
+      const { pts, verts: loopVerts } = cleanLoop2D(ptsRaw, loopVertsRaw);
       const n = loopVerts.length; if (n < 3) return null;
+      if (n === 3) return [loopVerts[0], loopVerts[1], loopVerts[2]];
       const ccw = signedArea2D(pts) >= 0;
       const order = []; for (let i = 0; i < n; i++) order.push(ccw ? i : n - 1 - i);
       const tris = []; let guard = n * n + 64;
@@ -2260,14 +2611,59 @@
           let inside = false;
           for (let j = 0; j < order.length; j++) {
             const idx = order[j]; if (idx === iP || idx === iC || idx === iN) continue;
-            if (pointInTri2D(pts[idx].u, pts[idx].v, a.u, a.v, b.u, b.v, c.u, c.v)) { inside = true; break; }
+            const p = pts[idx];
+            if ((Math.abs(p.u - a.u) < 1e-8 && Math.abs(p.v - a.v) < 1e-8) ||
+                (Math.abs(p.u - b.u) < 1e-8 && Math.abs(p.v - b.v) < 1e-8) ||
+                (Math.abs(p.u - c.u) < 1e-8 && Math.abs(p.v - c.v) < 1e-8)) continue;
+            if (pointInTri2D(p.u, p.v, a.u, a.v, b.u, b.v, c.u, c.v)) { inside = true; break; }
           }
           if (!inside) { tris.push(loopVerts[iP], loopVerts[iC], loopVerts[iN]); order.splice(i, 1); clipped = true; break; }
         }
-        if (!clipped) return null;
+        if (!clipped) {
+          for (let i = 0; i < order.length; i++) {
+            const iP = order[(i - 1 + order.length) % order.length], iC = order[i], iN = order[(i + 1) % order.length];
+            const a = pts[iP], b = pts[iC], c = pts[iN];
+            const cr = (b.u - a.u)*(c.v - a.v) - (b.v - a.v)*(c.u - a.u);
+            if (cr >= -1e-6 && cr <= 1e-10) { tris.push(loopVerts[iP], loopVerts[iC], loopVerts[iN]); order.splice(i, 1); clipped = true; break; }
+          }
+          if (!clipped) return null;
+        }
       }
       if (order.length === 3) tris.push(loopVerts[order[0]], loopVerts[order[1]], loopVerts[order[2]]);
       return tris;
+    }
+    function triangulateLoopsWithHoles(ptsList, vertsList) {
+      const entries = [];
+      for (let i = 0; i < ptsList.length; i++) {
+        const cl = cleanLoop2D(ptsList[i], vertsList[i]);
+        if (cl.verts.length < 3) continue;
+        const area = signedArea2D(cl.pts);
+        entries.push({ pts: cl.pts, verts: cl.verts, area, absArea: Math.abs(area) });
+      }
+      if (!entries.length) return [];
+      entries.sort((a, b) => b.absArea - a.absArea);
+      const domSign = entries[0].area >= 0 ? 1 : -1;
+      const outers = [], holes = [];
+      for (const e of entries) ((e.area >= 0 ? 1 : -1) === domSign ? outers : holes).push(e);
+      for (const o of outers) if (o.area < 0) { o.pts.reverse(); o.verts.reverse(); o.area = -o.area; }
+      for (const h of holes) if (h.area > 0) { h.pts.reverse(); h.verts.reverse(); h.area = -h.area; }
+      const extra = [];
+      for (const h of holes) {
+        let bestO = null;
+        for (let i = outers.length - 1; i >= 0; i--) if (pointInPoly2D(h.pts[0].u, h.pts[0].v, outers[i].pts)) { bestO = outers[i]; break; }
+        if (!bestO) { extra.push(h); continue; }
+        let bH = 0, bO = 0, bD2 = Infinity;
+        for (let hi = 0; hi < h.pts.length; hi++) for (let oi = 0; oi < bestO.pts.length; oi++) {
+          const d2 = (h.pts[hi].u-bestO.pts[oi].u)**2 + (h.pts[hi].v-bestO.pts[oi].v)**2;
+          if (d2 < bD2) { bD2 = d2; bH = hi; bO = oi; }
+        }
+        const mP = [], mV = [];
+        for (let i = 0; i <= bO; i++) { mP.push(bestO.pts[i]); mV.push(bestO.verts[i]); }
+        for (let i = 0; i <= h.pts.length; i++) { const idx = (bH + i) % h.pts.length; mP.push(h.pts[idx]); mV.push(h.verts[idx]); }
+        for (let i = bO; i < bestO.pts.length; i++) { mP.push(bestO.pts[i]); mV.push(bestO.verts[i]); }
+        bestO.pts = mP; bestO.verts = mV;
+      }
+      return [...outers, ...extra].map(o => earClipLoop(o.pts, o.verts) || []);
     }
     function buildCapBasis(normal) {
       const n = normal.clone().normalize();
@@ -2288,12 +2684,45 @@
       }
       outIdx.push(ia, ib, ic);
     }
-    function sliceMeshBySDF(data, evalDist, capNormalFn, customProject2D) {
+    function posKeyCap(positions, vi, scale = 2000) {
+      return `${Math.round(positions[vi*3]*scale)}_${Math.round(positions[vi*3+1]*scale)}_${Math.round(positions[vi*3+2]*scale)}`;
+    }
+    function chainCapEdges(capEdges, positions) {
+      const outV = new Map(), outP = new Map();
+      for (const [u, v] of capEdges) {
+        let a = outV.get(u); if (!a) { a = []; outV.set(u, a); } a.push(v);
+        const pk = posKeyCap(positions, u);
+        let p = outP.get(pk); if (!p) { p = []; outP.set(pk, p); } p.push([u, v]);
+      }
+      const used = new Set();
+      const take = (curr) => {
+        const l = outV.get(curr);
+        if (l) while (l.length) { const n = l.pop(); const k = `${curr}_${n}`; if (!used.has(k)) { used.add(k); return n; } }
+        const pl = outP.get(posKeyCap(positions, curr));
+        if (pl) while (pl.length) { const [pu, pv] = pl.pop(); const k = `${pu}_${pv}`; if (!used.has(k)) { used.add(k); return pv; } }
+        return null;
+      };
+      const loops = [];
+      for (const [s, fn] of capEdges) {
+        const fk = `${s}_${fn}`; if (used.has(fk)) continue; used.add(fk);
+        const sk = posKeyCap(positions, s);
+        const loop = [s]; let curr = fn, safe = capEdges.length + 8;
+        while (safe-- > 0) {
+          if (curr === s || posKeyCap(positions, curr) === sk) break;
+          loop.push(curr);
+          const nxt = take(curr); if (nxt === null) break; curr = nxt;
+        }
+        if (loop.length >= 3) loops.push(loop);
+      }
+      return loops;
+    }
+    function sliceMeshBySDF(data, evalDist, capNormalFn, customProject2D, allowHoles = true, ribbonConfig = null) {
       const geo = data.geometry, posAttr = geo.getAttribute('position'), uvAttr = geo.getAttribute('uv'), idx = geo.getIndex();
       const pos = posAttr.array, uv = uvAttr ? uvAttr.array : null, bc = data.baseColors, mk = data.masks, vCount = data.vertexCount;
       const dist = new Float32Array(vCount); let remV = 0, keepV = 0;
       for (let i = 0; i < vCount; i++) {
         let d = evalDist(pos[i*3], pos[i*3+1], pos[i*3+2]);
+        if (Math.abs(d) < 1e-5) d = -1e-5;
         if (mk[i] > 0.5 && d > 0) d = -1e-4;
         dist[i] = d; if (d > 0) remV++; else keepV++;
       }
@@ -2308,12 +2737,23 @@
           newMk.push(mk[i]);
         }
       }
+      const doBisect = Boolean(ribbonConfig && ribbonConfig.bisectCrossings);
       const edgeMap = new Map();
       const getEV = (a, b) => {
         const key = a < b ? `${a}_${b}` : `${b}_${a}`;
         if (edgeMap.has(key)) return edgeMap.get(key);
         const da = dist[a], db = dist[b], den = da - db;
-        const t = Math.abs(den) > 1e-12 ? THREE.MathUtils.clamp(da / den, 0, 1) : 0.5, it = 1 - t;
+        let t = Math.abs(den) > 1e-12 ? THREE.MathUtils.clamp(da / den, 0, 1) : 0.5;
+        if (doBisect && da * db < 0) {
+          let tLo = 0, tHi = 1; const dLoNeg = da < 0;
+          for (let iters = 0; iters < 6; iters++) {
+            const tm = (tLo + tHi) * 0.5, itm = 1 - tm;
+            const dm = evalDist(pos[a*3]*itm+pos[b*3]*tm, pos[a*3+1]*itm+pos[b*3+1]*tm, pos[a*3+2]*itm+pos[b*3+2]*tm);
+            if ((dm < 0) === dLoNeg) tLo = tm; else tHi = tm;
+          }
+          t = (tLo + tHi) * 0.5;
+        }
+        const it = 1 - t;
         const id = newPos.length / 3;
         newPos.push(pos[a*3]*it+pos[b*3]*t, pos[a*3+1]*it+pos[b*3+1]*t, pos[a*3+2]*it+pos[b*3+2]*t);
         if (uv) newUv.push(uv[a*2]*it+uv[b*2]*t, uv[a*2+1]*it+uv[b*2+1]*t); else newUv.push(0, 0);
@@ -2345,53 +2785,176 @@
       }
       if (!newIdx.length) return null;
       if (capEdges.length >= 3) {
-        const outMap = new Map();
-        for (const [u, v] of capEdges) { let arr = outMap.get(u); if (!arr) { arr = []; outMap.set(u, arr); } arr.push(v); }
-        const loops = [];
-        for (const [start] of outMap) {
-          while (true) {
-            const list = outMap.get(start); if (!list || !list.length) break;
-            const loop = [start]; let curr = start, safe = capEdges.length + 4;
-            while (safe-- > 0) {
-              const nl = outMap.get(curr); if (!nl || !nl.length) break;
-              const nxt = nl.pop(); if (nxt === start) break;
-              loop.push(nxt); curr = nxt;
+        const rawLoops = chainCapEdges(capEdges, newPos);
+        // Clone cap-only boundary vertices so flat/curved clay cross-sections get razor-sharp hard normals
+        const capRemap = new Map();
+        const getCapVert = (vi) => {
+          const ex = capRemap.get(vi);
+          if (ex !== undefined) return ex;
+          const id = newPos.length / 3;
+          newPos.push(newPos[vi * 3], newPos[vi * 3 + 1], newPos[vi * 3 + 2]);
+          newUv.push(newUv[vi * 2], newUv[vi * 2 + 1]);
+          newBC.push(newBC[vi * 3], newBC[vi * 3 + 1], newBC[vi * 3 + 2]);
+          newMk.push(0);
+          capRemap.set(vi, id);
+          return id;
+        };
+        const loops = rawLoops.map(lp => lp.map(getCapVert));
+        if (ribbonConfig) {
+          const { stations, toUV, unprojectAt, normalAt } = ribbonConfig;
+          const uvCache = new Map();
+          const getUV = (vi) => {
+            if (uvCache.has(vi)) return uvCache.get(vi);
+            const p = toUV(newPos[vi*3], newPos[vi*3+1], newPos[vi*3+2]);
+            uvCache.set(vi, p); return p;
+          };
+          const bEdges = new Set();
+          const ek2 = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+          for (const lp of loops) for (let i = 0; i < lp.length; i++) bEdges.add(ek2(lp[i], lp[(i+1)%lp.length]));
+          const usePersp = !ribbonConfig.isOrtho;
+          const interpVZ = (va, vb, t) => { const it = 1 - t; return (usePersp && va < -1e-4 && vb < -1e-4) ? 1 / (it / va + t / vb) : va * it + vb * t; };
+          const diagCache = new Map();
+          const getDiagSplits = (a, b) => {
+            const key = ek2(a, b);
+            if (bEdges.has(key)) return [];
+            const lo = a < b ? a : b, hi = a < b ? b : a;
+            let mids = diagCache.get(key);
+            if (!mids) {
+              mids = [];
+              const pLo = getUV(lo), pHi = getUV(hi), du = pHi.u - pLo.u;
+              const uMin = Math.min(pLo.u, pHi.u), uMax = Math.max(pLo.u, pHi.u);
+              if (Math.abs(du) > 1e-4) {
+                const hits = [];
+                for (let s = 1; s < stations.length - 1; s++) {
+                  const su = stations[s];
+                  if (su > uMin + 1e-4 && su < uMax - 1e-4) hits.push(su);
+                  else if (su >= uMax) break;
+                }
+                if (pHi.u < pLo.u) hits.reverse();
+                for (const su of hits) {
+                  const t = THREE.MathUtils.clamp((su - pLo.u) / du, 0, 1), it = 1 - t, vz = interpVZ(pLo.v, pHi.v, t);
+                  const p3 = unprojectAt(su, vz), id = newPos.length / 3;
+                  newPos.push(p3.x, p3.y, p3.z);
+                  newUv.push(newUv[lo*2]*it+newUv[hi*2]*t, newUv[lo*2+1]*it+newUv[hi*2+1]*t);
+                  newBC.push(newBC[lo*3]*it+newBC[hi*3]*t, newBC[lo*3+1]*it+newBC[hi*3+1]*t, newBC[lo*3+2]*it+newBC[hi*3+2]*t);
+                  newMk.push(0);
+                  uvCache.set(id, { u: su, v: vz });
+                  mids.push(id);
+                }
+              }
+              diagCache.set(key, mids);
             }
-            if (loop.length >= 3) loops.push(loop);
+            return !mids.length || a < b ? mids : mids.slice().reverse();
+          };
+          const emitRT = (ia, ib, ic) => {
+            const pa = getUV(ia), pb = getUV(ib), pc = getUV(ic);
+            const nRef = normalAt((pa.u + pb.u + pc.u) / 3);
+            const sAB = getDiagSplits(ia, ib), sBC = getDiagSplits(ib, ic), sCA = getDiagSplits(ic, ia);
+            if (!sAB.length && !sBC.length && !sCA.length) {
+              pushOrientedTri(newIdx, newPos, ia, ib, ic, nRef);
+              return;
+            }
+            const ring = [ia, ...sAB, ib, ...sBC, ic, ...sCA];
+            const a3 = ia*3, b3 = ib*3, c3 = ic*3;
+            const ex = newPos[b3]-newPos[a3], ey = newPos[b3+1]-newPos[a3+1], ez = newPos[b3+2]-newPos[a3+2];
+            const fx = newPos[c3]-newPos[a3], fy = newPos[c3+1]-newPos[a3+1], fz = newPos[c3+2]-newPos[a3+2];
+            const dotN = (ey*fz-ez*fy)*nRef.x + (ez*fx-ex*fz)*nRef.y + (ex*fy-ey*fx)*nRef.z;
+            const uvCross = (pb.u-pa.u)*(pc.v-pa.v) - (pb.v-pa.v)*(pc.u-pa.u);
+            if (Math.abs(dotN) > 1e-10 ? dotN < 0 : uvCross < 0) ring.reverse();
+            const cU = (pa.u + pb.u + pc.u) / 3;
+            const cV = (usePersp && pa.v < -1e-4 && pb.v < -1e-4 && pc.v < -1e-4) ? 3 / (1/pa.v + 1/pb.v + 1/pc.v) : (pa.v + pb.v + pc.v) / 3;
+            const cp = unprojectAt(cU, cV), cId = newPos.length / 3;
+            newPos.push(cp.x, cp.y, cp.z);
+            newUv.push((newUv[ia*2]+newUv[ib*2]+newUv[ic*2])/3, (newUv[ia*2+1]+newUv[ib*2+1]+newUv[ic*2+1])/3);
+            newBC.push((newBC[ia*3]+newBC[ib*3]+newBC[ic*3])/3, (newBC[ia*3+1]+newBC[ib*3+1]+newBC[ic*3+1])/3, (newBC[ia*3+2]+newBC[ib*3+2]+newBC[ic*3+2])/3);
+            newMk.push(0);
+            uvCache.set(cId, { u: cU, v: cV });
+            for (let i = 0; i < ring.length; i++) {
+              const u = ring[i], v = ring[(i + 1) % ring.length];
+              if (u !== v) newIdx.push(u, v, cId);
+            }
+          };
+          const ptsList = loops.map(lp => lp.map(getUV));
+          const triSets = loops.length > 1 ? triangulateLoopsWithHoles(ptsList, loops) : [earClipLoop(ptsList[0], loops[0]) || []];
+          for (let ti = 0; ti < triSets.length; ti++) {
+            const ts = triSets[ti];
+            if (ts.length >= 3) for (let i = 0; i < ts.length; i += 3) emitRT(ts[i], ts[i+1], ts[i+2]);
+            else if (ti < loops.length) {
+              const lp = loops[ti], ln = lp.length; if (ln < 3) continue;
+              let uA=0, vA=0, cu=0, cv=0, cr=0, cg=0, cb=0;
+              for (const vi of lp) { const p = getUV(vi); uA += p.u; vA += p.v; cu += newUv[vi*2]; cv += newUv[vi*2+1]; cr += newBC[vi*3]; cg += newBC[vi*3+1]; cb += newBC[vi*3+2]; }
+              const inv = 1 / ln; uA *= inv; vA *= inv;
+              const cp = unprojectAt(uA, vA), cId = newPos.length / 3;
+              newPos.push(cp.x, cp.y, cp.z); newUv.push(cu*inv, cv*inv); newBC.push(cr*inv, cg*inv, cb*inv); newMk.push(0);
+              for (let i = 0; i < ln; i++) {
+                const ua = lp[i], ub = lp[(i+1)%ln];
+                pushOrientedTri(newIdx, newPos, ua, ub, cId, normalAt((getUV(ua).u + getUV(ub).u + uA) / 3));
+              }
+            }
+          }
+        } else {
+        let sharedN = null;
+        if (allowHoles && loops.length > 1 && capNormalFn && !customProject2D) {
+          const sv = loops[0][0] * 3;
+          const n0 = capNormalFn(newPos[sv], newPos[sv+1], newPos[sv+2]);
+          if (n0) sharedN = n0.clone().normalize();
+        }
+        if (sharedN) {
+          const basis = buildCapBasis(sharedN);
+          const ptsList = loops.map(lp => lp.map(vi => ({
+            u: newPos[vi*3]*basis.u.x + newPos[vi*3+1]*basis.u.y + newPos[vi*3+2]*basis.u.z,
+            v: newPos[vi*3]*basis.v.x + newPos[vi*3+1]*basis.v.y + newPos[vi*3+2]*basis.v.z,
+          })));
+          const triSets = triangulateLoopsWithHoles(ptsList, loops);
+          let ok = triSets.length > 0;
+          for (const ts of triSets) {
+            if (ts.length < 3) { ok = false; continue; }
+            for (let i = 0; i < ts.length; i += 3) pushOrientedTri(newIdx, newPos, ts[i], ts[i+1], ts[i+2], sharedN);
+          }
+          if (!ok) {
+            for (const loop of loops) {
+              const ln = loop.length; let cx=0,cy=0,cz=0,cu=0,cv=0,cr=0,cg=0,cb=0;
+              for (const vi of loop) { cx+=newPos[vi*3]; cy+=newPos[vi*3+1]; cz+=newPos[vi*3+2]; cu+=newUv[vi*2]; cv+=newUv[vi*2+1]; cr+=newBC[vi*3]; cg+=newBC[vi*3+1]; cb+=newBC[vi*3+2]; }
+              const inv = 1/ln, cId = newPos.length/3;
+              newPos.push(cx*inv,cy*inv,cz*inv); newUv.push(cu*inv,cv*inv); newBC.push(cr*inv,cg*inv,cb*inv); newMk.push(0);
+              for (let i = 0; i < ln; i++) pushOrientedTri(newIdx, newPos, loop[i], loop[(i+1)%ln], cId, sharedN);
+            }
+          }
+        } else {
+          for (const loop of loops) {
+            const ln = loop.length; let cx=0,cy=0,cz=0,cu=0,cv=0,cr=0,cg=0,cb=0;
+            for (const vi of loop) {
+              cx+=newPos[vi*3]; cy+=newPos[vi*3+1]; cz+=newPos[vi*3+2];
+              cu+=newUv[vi*2]; cv+=newUv[vi*2+1];
+              cr+=newBC[vi*3]; cg+=newBC[vi*3+1]; cb+=newBC[vi*3+2];
+            }
+            const inv = 1 / ln; cx*=inv; cy*=inv; cz*=inv; cu*=inv; cv*=inv; cr*=inv; cg*=inv; cb*=inv;
+            const capN = capNormalFn ? (capNormalFn(cx, cy, cz) || null) : null;
+            let capped = false;
+            if (ln <= 1600 && (capN || customProject2D)) {
+              let pts2D;
+              if (customProject2D) {
+                pts2D = loop.map(vi => customProject2D(newPos[vi*3], newPos[vi*3+1], newPos[vi*3+2]));
+              } else {
+                const basis = buildCapBasis(capN);
+                pts2D = loop.map(vi => {
+                  const dx=newPos[vi*3]-cx, dy=newPos[vi*3+1]-cy, dz=newPos[vi*3+2]-cz;
+                  return { u: dx*basis.u.x+dy*basis.u.y+dz*basis.u.z, v: dx*basis.v.x+dy*basis.v.y+dz*basis.v.z };
+                });
+              }
+              const cTris = earClipLoop(pts2D, loop);
+              if (cTris && cTris.length >= 3) {
+                for (let i = 0; i < cTris.length; i += 3) pushOrientedTri(newIdx, newPos, cTris[i], cTris[i+1], cTris[i+2], capN);
+                capped = true;
+              }
+            }
+            if (!capped) {
+              const cId = newPos.length / 3;
+              newPos.push(cx, cy, cz); newUv.push(cu, cv); newBC.push(cr, cg, cb); newMk.push(0);
+              for (let i = 0; i < ln; i++) pushOrientedTri(newIdx, newPos, loop[i], loop[(i+1)%ln], cId, capN);
+            }
           }
         }
-        for (const loop of loops) {
-          const ln = loop.length; let cx=0,cy=0,cz=0,cu=0,cv=0,cr=0,cg=0,cb=0;
-          for (const vi of loop) {
-            cx+=newPos[vi*3]; cy+=newPos[vi*3+1]; cz+=newPos[vi*3+2];
-            cu+=newUv[vi*2]; cv+=newUv[vi*2+1];
-            cr+=newBC[vi*3]; cg+=newBC[vi*3+1]; cb+=newBC[vi*3+2];
-          }
-          const inv = 1 / ln; cx*=inv; cy*=inv; cz*=inv; cu*=inv; cv*=inv; cr*=inv; cg*=inv; cb*=inv;
-          const capN = capNormalFn ? (capNormalFn(cx, cy, cz) || null) : null;
-          let capped = false;
-          if (ln <= 420 && (capN || customProject2D)) {
-            let pts2D;
-            if (customProject2D) {
-              pts2D = loop.map(vi => customProject2D(newPos[vi*3], newPos[vi*3+1], newPos[vi*3+2]));
-            } else {
-              const basis = buildCapBasis(capN);
-              pts2D = loop.map(vi => {
-                const dx=newPos[vi*3]-cx, dy=newPos[vi*3+1]-cy, dz=newPos[vi*3+2]-cz;
-                return { u: dx*basis.u.x+dy*basis.u.y+dz*basis.u.z, v: dx*basis.v.x+dy*basis.v.y+dz*basis.v.z };
-              });
-            }
-            const cTris = earClipLoop(pts2D, loop);
-            if (cTris && cTris.length >= 3) {
-              for (let i = 0; i < cTris.length; i += 3) pushOrientedTri(newIdx, newPos, cTris[i], cTris[i+1], cTris[i+2], capN);
-              capped = true;
-            }
-          }
-          if (!capped) {
-            const cId = newPos.length / 3;
-            newPos.push(cx, cy, cz); newUv.push(cu, cv); newBC.push(cr, cg, cb); newMk.push(0);
-            for (let i = 0; i < ln; i++) pushOrientedTri(newIdx, newPos, loop[i], loop[(i+1)%ln], cId, capN);
-          }
         }
       }
       const nextGeo = new THREE.BufferGeometry();
@@ -2402,25 +2965,126 @@
       return { meshData: createMeshData(nextGeo, data.name, false, new Float32Array(newBC), new Float32Array(newMk)), removedVertices: remV, removedTriangles: remT };
     }
 
-    function applyLineClipNdc(startNdc, endNdc, invert) {
+    function refineMeshNearSDF(data, evalDist, maxEdgeLen, band, maxPasses = 2, maxTotalVerts = 55000) {
+      let current = data;
+      const maxLenSq = maxEdgeLen * maxEdgeLen;
+      for (let pass = 0; pass < maxPasses; pass++) {
+        if (current.vertexCount >= maxTotalVerts) break;
+        const geo = current.geometry;
+        const pos = geo.getAttribute('position').array;
+        const uvAttr = geo.getAttribute('uv');
+        const uv = uvAttr ? uvAttr.array : null;
+        const bc = current.baseColors, mk = current.masks, idx = geo.getIndex();
+        const vCount = current.vertexCount, triCount = idx ? idx.count / 3 : vCount / 3;
+        const dist = new Float32Array(vCount);
+        for (let i = 0; i < vCount; i++) dist[i] = evalDist(pos[i*3], pos[i*3+1], pos[i*3+2]);
+        const splitEdges = new Set();
+        const edgeKey = (a, b) => (a < b ? `${a}_${b}` : `${b}_${a}`);
+        const edgeLenSq = (a, b) => {
+          const dx = pos[b*3]-pos[a*3], dy = pos[b*3+1]-pos[a*3+1], dz = pos[b*3+2]-pos[a*3+2];
+          return dx*dx + dy*dy + dz*dz;
+        };
+        for (let t = 0; t < triCount; t++) {
+          const a = idx ? idx.getX(t*3) : t*3, b = idx ? idx.getX(t*3+1) : t*3+1, c = idx ? idx.getX(t*3+2) : t*3+2;
+          if (Math.min(dist[a], dist[b], dist[c]) > band || Math.max(dist[a], dist[b], dist[c]) < -band) continue;
+          if (edgeLenSq(a, b) > maxLenSq) splitEdges.add(edgeKey(a, b));
+          if (edgeLenSq(b, c) > maxLenSq) splitEdges.add(edgeKey(b, c));
+          if (edgeLenSq(c, a) > maxLenSq) splitEdges.add(edgeKey(c, a));
+        }
+        if (splitEdges.size === 0) break;
+        const newPos = Array.from(pos);
+        const newUv = uv ? Array.from(uv) : new Array(vCount * 2).fill(0);
+        const newBC = Array.from(bc), newMk = Array.from(mk);
+        const midMap = new Map();
+        const getMid = (a, b) => {
+          const k = edgeKey(a, b);
+          const ex = midMap.get(k);
+          if (ex !== undefined) return ex;
+          const id = newPos.length / 3, a3 = a*3, b3 = b*3;
+          newPos.push((pos[a3]+pos[b3])*0.5, (pos[a3+1]+pos[b3+1])*0.5, (pos[a3+2]+pos[b3+2])*0.5);
+          newUv.push(uv ? (uv[a*2]+uv[b*2])*0.5 : 0, uv ? (uv[a*2+1]+uv[b*2+1])*0.5 : 0);
+          newBC.push((bc[a3]+bc[b3])*0.5, (bc[a3+1]+bc[b3+1])*0.5, (bc[a3+2]+bc[b3+2])*0.5);
+          newMk.push((mk[a]+mk[b])*0.5);
+          midMap.set(k, id);
+          return id;
+        };
+        const newIdx = [];
+        for (let t = 0; t < triCount; t++) {
+          const a = idx ? idx.getX(t*3) : t*3, b = idx ? idx.getX(t*3+1) : t*3+1, c = idx ? idx.getX(t*3+2) : t*3+2;
+          const sAB = splitEdges.has(edgeKey(a, b)), sBC = splitEdges.has(edgeKey(b, c)), sCA = splitEdges.has(edgeKey(c, a));
+          const cnt = (sAB?1:0) + (sBC?1:0) + (sCA?1:0);
+          if (cnt === 0) {
+            newIdx.push(a, b, c);
+          } else if (cnt === 3) {
+            const ab = getMid(a, b), bcM = getMid(b, c), ca = getMid(c, a);
+            newIdx.push(a, ab, ca, b, bcM, ab, c, ca, bcM, ab, bcM, ca);
+          } else if (cnt === 1) {
+            let v0=a, v1=b, v2=c;
+            if (sBC) { v0=b; v1=c; v2=a; } else if (sCA) { v0=c; v1=a; v2=b; }
+            const m = getMid(v0, v1);
+            newIdx.push(v0, m, v2, m, v1, v2);
+          } else {
+            let v0=a, v1=b, v2=c;
+            if (!sCA) { v0=b; v1=c; v2=a; } else if (!sAB) { v0=c; v1=a; v2=b; }
+            const m01 = getMid(v0, v1), m02 = getMid(v0, v2);
+            newIdx.push(v0, m01, m02, m01, v1, v2, m01, v2, m02);
+          }
+        }
+        const nextGeo = new THREE.BufferGeometry();
+        nextGeo.setAttribute('position', new THREE.Float32BufferAttribute(newPos, 3));
+        nextGeo.setAttribute('uv', new THREE.Float32BufferAttribute(newUv, 2));
+        nextGeo.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(newBC), 3));
+        nextGeo.setIndex(newIdx);
+        const prev = current;
+        current = createMeshData(nextGeo, current.name, false, new Float32Array(newBC), new Float32Array(newMk));
+        if (prev !== data) prev.geometry.dispose();
+      }
+      return current;
+    }
+
+    function buildWorldCutPlaneFromNdc(startNdc, endNdc, invert) {
       const dx = endNdc.x - startNdc.x, dy = endNdc.y - startNdc.y, len = Math.hypot(dx, dy);
       if (len < 0.01) return null;
+      const p0N = new THREE.Vector3(startNdc.x, startNdc.y, -1).unproject(camera);
+      const p1N = new THREE.Vector3(endNdc.x, endNdc.y, -1).unproject(camera);
+      const p0F = new THREE.Vector3(startNdc.x, startNdc.y, 1).unproject(camera);
+      const lineDir = p1N.clone().sub(p0N), viewDir = p0F.clone().sub(p0N);
+      if (lineDir.lengthSq() < 1e-12 || viewDir.lengthSq() < 1e-12) return null;
+      const normal = new THREE.Vector3().crossVectors(lineDir, viewDir).normalize();
+      if (normal.lengthSq() < 1e-8) return null;
       const sign = invert ? -1 : 1, nx = (-dy / len) * sign, ny = (dx / len) * sign;
       const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
       const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
-      const worldCapN = new THREE.Vector3().addScaledVector(camRight, nx).addScaledVector(camUp, ny).normalize();
-      const invWorldRot = new THREE.Matrix3().setFromMatrix4(sculptMesh.matrixWorld.clone().invert());
-      const baseLocalN = worldCapN.clone().applyMatrix3(invWorldRot).normalize();
-      let curr = meshData, remV = 0, remT = 0;
+      const arrowW = new THREE.Vector3().addScaledVector(camRight, nx).addScaledVector(camUp, ny);
+      if (normal.dot(arrowW) < 0) normal.negate();
+      return new THREE.Plane().setFromNormalAndCoplanarPoint(normal, p0N);
+    }
+
+    function extractDetachedChunk(src, evalKeep, throwDir, capNormalFn, customProject2D, allowHoles = true, ribbonConfig = null) {
+      const r = sliceMeshBySDF(src, (x,y,z) => -evalKeep(x,y,z), capNormalFn ? (cx,cy,cz) => {
+        const n = capNormalFn(cx,cy,cz); return n ? n.clone().negate() : null;
+      } : null, customProject2D, allowHoles, ribbonConfig);
+      return r ? { geometry: r.meshData.geometry, direction: throwDir.clone().normalize() } : null;
+    }
+
+    function applyLineClipNdc(startNdc, endNdc, invert) {
+      const wp = buildWorldCutPlaneFromNdc(startNdc, endNdc, invert);
+      if (!wp) return null;
+      const baseLocal = wp.clone().applyMatrix4(sculptMesh.matrixWorld.clone().invert());
+      let curr = meshData, remV = 0, remT = 0; const detached = [];
       for (const [sx, sy, sz] of symSigns()) {
-        const localN = new THREE.Vector3(baseLocalN.x*sx, baseLocalN.y*sy, baseLocalN.z*sz).normalize();
-        const res = sliceMeshBySDF(curr, (x, y, z) => {
-          _v.set(x*sx, y*sy, z*sz).applyMatrix4(sculptMesh.matrixWorld).project(camera);
-          return (_v.x - startNdc.x)*nx + (_v.y - startNdc.y)*ny;
-        }, () => localN);
-        if (res) { curr = res.meshData; remV += res.removedVertices; remT += res.removedTriangles; }
+        const n = new THREE.Vector3(baseLocal.normal.x*sx, baseLocal.normal.y*sy, baseLocal.normal.z*sz);
+        const nl = n.length() || 1; n.divideScalar(nl); const c = baseLocal.constant / nl;
+        const evalD = (x,y,z) => n.x*x + n.y*y + n.z*z + c;
+        const refined = refineMeshNearSDF(curr, evalD, 0.14, 0.16, 1, 50000);
+        const ch = extractDetachedChunk(refined, evalD, n, () => n);
+        const res = sliceMeshBySDF(refined, evalD, () => n);
+        if (refined !== curr && refined !== meshData) refined.geometry.dispose();
+        if (res) { curr = res.meshData; remV += res.removedVertices; remT += res.removedTriangles; if (ch) detached.push(ch); }
+        else if (ch) ch.geometry.dispose();
       }
-      return remV ? { meshData: curr, removedVertices: remV, removedTriangles: remT } : null;
+      if (!remV) { detached.forEach(c => c.geometry.dispose()); return null; }
+      return { meshData: curr, removedVertices: remV, removedTriangles: remT, detached };
     }
 
     function applySplineClipNdc(ndcPoints, invert) {
@@ -2428,25 +3092,45 @@
       const filtered = [new THREE.Vector2(ndcPoints[0].x, ndcPoints[0].y)];
       for (let i = 1; i < ndcPoints.length; i++) {
         const prev = filtered[filtered.length - 1];
-        if (Math.hypot(ndcPoints[i].x - prev.x, ndcPoints[i].y - prev.y) >= 0.035) filtered.push(new THREE.Vector2(ndcPoints[i].x, ndcPoints[i].y));
+        if (Math.hypot(ndcPoints[i].x - prev.x, ndcPoints[i].y - prev.y) >= 0.02) filtered.push(new THREE.Vector2(ndcPoints[i].x, ndcPoints[i].y));
       }
       const lastRaw = ndcPoints[ndcPoints.length - 1], lastF = filtered[filtered.length - 1];
       if (Math.hypot(lastRaw.x - lastF.x, lastRaw.y - lastF.y) > 0.005) filtered.push(new THREE.Vector2(lastRaw.x, lastRaw.y));
       if (filtered.length < 2) return null;
       if (filtered.length === 2) return applyLineClipNdc(filtered[0], filtered[1], invert);
-      const curve = new THREE.SplineCurve(filtered);
-      const poly = curve.getPoints(Math.min(80, Math.max(32, filtered.length * 6)));
+      const smoothed = filtered.map(p => p.clone());
+      for (let pass = 0; pass < 2; pass++) {
+        const cp = smoothed.map(p => p.clone());
+        for (let i = 1; i < smoothed.length - 1; i++) smoothed[i].set(cp[i-1].x*0.25+cp[i].x*0.5+cp[i+1].x*0.25, cp[i-1].y*0.25+cp[i].y*0.5+cp[i+1].y*0.25);
+      }
+      const curve = new THREE.SplineCurve(smoothed);
+      const poly = curve.getSpacedPoints(Math.min(84, Math.max(36, smoothed.length * 4)));
       const startTan = new THREE.Vector2().subVectors(poly[1], poly[0]);
-      if (startTan.lengthSq() > 1e-8) { startTan.normalize(); poly.unshift(poly[0].clone().addScaledVector(startTan, -3.5)); }
+      if (startTan.lengthSq() > 1e-8) { startTan.normalize(); poly.unshift(poly[0].clone().addScaledVector(startTan, -2.2)); }
       const endTan = new THREE.Vector2().subVectors(poly[poly.length - 1], poly[poly.length - 2]);
-      if (endTan.lengthSq() > 1e-8) { endTan.normalize(); poly.push(poly[poly.length - 1].clone().addScaledVector(endTan, 3.5)); }
-      const segCount = poly.length - 1, segNx = new Float32Array(segCount), segNy = new Float32Array(segCount), segL2 = new Float32Array(segCount), segCum = new Float32Array(segCount + 1);
-      const sign = invert ? -1 : 1;
+      if (endTan.lengthSq() > 1e-8) { endTan.normalize(); poly.push(poly[poly.length - 1].clone().addScaledVector(endTan, 2.2)); }
+      const segCount = poly.length - 1, segNx = new Float32Array(segCount), segNy = new Float32Array(segCount), segL2 = new Float32Array(segCount), segLen = new Float32Array(segCount), segCum = new Float32Array(segCount + 1);
+      const sign = invert ? -1 : 1; let avgNx = 0, avgNy = 0;
       for (let s = 0; s < segCount; s++) {
         const dx = poly[s+1].x - poly[s].x, dy = poly[s+1].y - poly[s].y, l2 = dx*dx + dy*dy, l = Math.sqrt(l2) || 1;
-        segL2[s] = l2; segNx[s] = (-dy / l) * sign; segNy[s] = (dx / l) * sign; segCum[s+1] = segCum[s] + l;
+        segL2[s] = l2; segLen[s] = l; segNx[s] = (-dy / l) * sign; segNy[s] = (dx / l) * sign; segCum[s+1] = segCum[s] + l;
+        avgNx += segNx[s]; avgNy += segNy[s];
       }
-      const camInv = camera.matrixWorldInverse;
+      const vertNx = new Float32Array(poly.length), vertNy = new Float32Array(poly.length);
+      for (let i = 0; i < poly.length; i++) {
+        let nx = 0, ny = 0;
+        if (i > 0) { nx += segNx[i-1]; ny += segNy[i-1]; }
+        if (i < segCount) { nx += segNx[i]; ny += segNy[i]; }
+        const nl = Math.hypot(nx, ny) || 1; vertNx[i] = nx / nl; vertNy[i] = ny / nl;
+      }
+      const invW = sculptMesh.matrixWorld.clone().invert();
+      const camRight = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+      const camUp = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+      const invRot = new THREE.Matrix3().setFromMatrix4(invW);
+      const baseThrow = new THREE.Vector3().addScaledVector(camRight, avgNx).addScaledVector(camUp, avgNy);
+      if (baseThrow.lengthSq() < 1e-8) baseThrow.copy(camUp);
+      baseThrow.applyMatrix3(invRot).normalize();
+      const camInv = camera.matrixWorldInverse, pNC = new THREE.Vector3(), pFC = new THREE.Vector3();
       const nearest = (px, py) => {
         let bestD2 = Infinity, bestDist = 0, bestArc = 0;
         for (let s = 0; s < segCount; s++) {
@@ -2457,26 +3141,285 @@
           const ddx = px - (ax + dx*t), ddy = py - (ay + dy*t), d2 = ddx*ddx + ddy*ddy;
           if (d2 < bestD2) {
             bestD2 = d2;
-            bestDist = (ddx*segNx[s] + ddy*segNy[s]) >= 0 ? Math.sqrt(d2) : -Math.sqrt(d2);
-            bestArc = segCum[s] + Math.sqrt(l2)*t;
+            const pnx = t <= 1e-5 ? vertNx[s] : t >= 1 - 1e-5 ? vertNx[s+1] : segNx[s];
+            const pny = t <= 1e-5 ? vertNy[s] : t >= 1 - 1e-5 ? vertNy[s+1] : segNy[s];
+            bestDist = (ddx*pnx + ddy*pny) >= 0 ? Math.sqrt(d2) : -Math.sqrt(d2);
+            bestArc = segCum[s] + segLen[s]*t;
           }
         }
         return { dist: bestDist, arc: bestArc };
       };
-      let curr = meshData, remV = 0, remT = 0;
+      const sampleAtU = (u) => {
+        const cu = THREE.MathUtils.clamp(u, 0, segCum[segCount]);
+        let lo = 0, hi = segCount - 1;
+        while (lo < hi) { const mid = (lo + hi) >> 1; if (segCum[mid + 1] < cu) lo = mid + 1; else hi = mid; }
+        const t = THREE.MathUtils.clamp((cu - segCum[lo]) / (segLen[lo] || 1), 0, 1);
+        return { x: poly[lo].x + (poly[lo+1].x - poly[lo].x)*t, y: poly[lo].y + (poly[lo+1].y - poly[lo].y)*t, seg: lo };
+      };
+      meshData.geometry.computeBoundingSphere();
+      const maxRefEdge = Math.max(0.038, (meshData.geometry.boundingSphere?.radius || 1.2) * 0.055);
+      let curr = meshData, remV = 0, remT = 0; const detached = [];
       for (const [sx, sy, sz] of symSigns()) {
-        const res = sliceMeshBySDF(curr, (x, y, z) => {
-          _v.set(x*sx, y*sy, z*sz).applyMatrix4(sculptMesh.matrixWorld).project(camera);
-          return nearest(_v.x, _v.y).dist;
-        }, null, (x, y, z) => {
+        const evalD = (x,y,z) => { _v.set(x*sx, y*sy, z*sz).applyMatrix4(sculptMesh.matrixWorld).project(camera); return nearest(_v.x, _v.y).dist; };
+        const toUV = (x,y,z) => {
           _v.set(x*sx, y*sy, z*sz).applyMatrix4(sculptMesh.matrixWorld);
-          const viewZ = _v.clone().applyMatrix4(camInv).z;
-          _v.project(camera);
-          return { u: nearest(_v.x, _v.y).arc, v: -viewZ };
-        });
-        if (res) { curr = res.meshData; remV += res.removedVertices; remT += res.removedTriangles; }
+          const vz = _v.clone().applyMatrix4(camInv).z; _v.project(camera);
+          return { u: nearest(_v.x, _v.y).arc, v: vz };
+        };
+        const unprojectAt = (u, vz) => {
+          const pt = sampleAtU(u);
+          pNC.set(pt.x, pt.y, -1).unproject(camera).applyMatrix4(camInv);
+          pFC.set(pt.x, pt.y, 1).unproject(camera).applyMatrix4(camInv);
+          const dz = pFC.z - pNC.z, t = Math.abs(dz) > 1e-8 ? (vz - pNC.z) / dz : 0;
+          const out = pNC.clone().lerp(pFC, t).applyMatrix4(camera.matrixWorld).applyMatrix4(invW);
+          return out.set(out.x*sx, out.y*sy, out.z*sz);
+        };
+        const mkNorm = (flip) => (u) => {
+          const { seg } = sampleAtU(u);
+          const wn = new THREE.Vector3().addScaledVector(camRight, segNx[seg]*flip).addScaledVector(camUp, segNy[seg]*flip).normalize().applyMatrix3(invRot);
+          return new THREE.Vector3(wn.x*sx, wn.y*sy, wn.z*sz).normalize();
+        };
+        const isOrtho = !!camera.isOrthographicCamera;
+        const keepR = { stations: segCum, toUV, unprojectAt, normalAt: mkNorm(1), bisectCrossings: true, isOrtho };
+        const cutR = { stations: segCum, toUV, unprojectAt, normalAt: mkNorm(-1), bisectCrossings: true, isOrtho };
+        const tDir = new THREE.Vector3(baseThrow.x*sx, baseThrow.y*sy, baseThrow.z*sz).normalize();
+        const refined = refineMeshNearSDF(curr, evalD, maxRefEdge, 0.055, 2, 60000);
+        const ch = extractDetachedChunk(refined, evalD, tDir, null, null, true, cutR);
+        const res = sliceMeshBySDF(refined, evalD, null, null, true, keepR);
+        if (refined !== curr && refined !== meshData) refined.geometry.dispose();
+        if (res) { curr = res.meshData; remV += res.removedVertices; remT += res.removedTriangles; if (ch) detached.push(ch); }
+        else if (ch) ch.geometry.dispose();
       }
-      return remV ? { meshData: curr, removedVertices: remV, removedTriangles: remT } : null;
+      if (!remV) { detached.forEach(c => c.geometry.dispose()); return null; }
+      return { meshData: curr, removedVertices: remV, removedTriangles: remT, detached };
+    }
+
+    function lerpPV(a, b, t) {
+      const it = 1 - t;
+      return { x:a.x*it+b.x*t, y:a.y*it+b.y*t, z:a.z*it+b.z*t, u:a.u*it+b.u*t, v:a.v*it+b.v*t, r:a.r*it+b.r*t, g:a.g*it+b.g*t, b:a.b*it+b.b*t, m:a.m*it+b.m*t };
+    }
+    function splitPolyByPlane(poly, pl, planeBit = 0) {
+      const n = poly.length; if (n < 3) return { inside: [], outside: [] };
+      const EPS = 1e-6, ds = new Float32Array(n); let hasI = false, hasO = false, hasOn = false;
+      for (let i = 0; i < n; i++) {
+        const d = pl.normal.x*poly[i].x + pl.normal.y*poly[i].y + pl.normal.z*poly[i].z + pl.constant;
+        ds[i] = d; if (d > EPS) hasI = true; else if (d < -EPS) hasO = true; else hasOn = true;
+      }
+      if (!hasO) {
+        if (planeBit && hasOn) return { inside: poly.map((pv, i) => Math.abs(ds[i]) <= EPS ? { ...pv, onPlane: (pv.onPlane || 0) | planeBit } : pv), outside: [] };
+        return { inside: poly, outside: [] };
+      }
+      if (!hasI) return { inside: [], outside: poly };
+      const inside = [], outside = [];
+      for (let i = 0; i < n; i++) {
+        const j = (i+1)%n, a = poly[i], b = poly[j], da = ds[i], db = ds[j];
+        const aT = planeBit && Math.abs(da) <= EPS ? { ...a, onPlane: (a.onPlane || 0) | planeBit } : a;
+        if (da >= -EPS) inside.push(aT);
+        if (da <= EPS) outside.push(aT);
+        if ((da > EPS && db < -EPS) || (da < -EPS && db > EPS)) {
+          const mid = lerpPV(a, b, THREE.MathUtils.clamp(da / (da - db), 0, 1));
+          if (planeBit) mid.onPlane = ((a.onPlane || 0) & (b.onPlane || 0)) | planeBit;
+          inside.push(mid); outside.push(mid);
+        }
+      }
+      return { inside, outside };
+    }
+    function emitFanTris(out, poly, dn) {
+      if (poly.length < 3) return; const v0 = poly[0];
+      for (let i = 1; i < poly.length - 1; i++) {
+        const v1 = poly[i], v2 = poly[i+1];
+        const ex=v1.x-v0.x, ey=v1.y-v0.y, ez=v1.z-v0.z, fx=v2.x-v0.x, fy=v2.y-v0.y, fz=v2.z-v0.z;
+        const nx=ey*fz-ez*fy, ny=ez*fx-ex*fz, nz=ex*fy-ey*fx;
+        if (nx*nx+ny*ny+nz*nz < 1e-14) continue;
+        if (dn && nx*dn.x+ny*dn.y+nz*dn.z < 0) out.push([v0, v2, v1]); else out.push([v0, v1, v2]);
+      }
+    }
+    function buildPlaneCrossTris(data, pl) {
+      const geo = data.geometry, pos = geo.getAttribute('position').array, uvA = geo.getAttribute('uv'), uv = uvA ? uvA.array : null;
+      const bc = data.baseColors, mk = data.masks, idx = geo.getIndex(), vc = data.vertexCount;
+      const dist = new Float32Array(vc); let hp = false, hn = false;
+      for (let i = 0; i < vc; i++) {
+        let d = -(pl.normal.x*pos[i*3] + pl.normal.y*pos[i*3+1] + pl.normal.z*pos[i*3+2] + pl.constant);
+        if (Math.abs(d) < 1e-5) d = -1e-5;
+        dist[i] = d; if (d > 0) hp = true; else hn = true;
+      }
+      if (!hp || !hn) return [];
+      const sP = [], sV = [], eM = new Map();
+      const gEV = (a, b) => {
+        const k = a < b ? `${a}_${b}` : `${b}_${a}`; if (eM.has(k)) return eM.get(k);
+        const da=dist[a], db=dist[b], den=da-db, t=Math.abs(den)>1e-12?THREE.MathUtils.clamp(da/den,0,1):0.5, it=1-t;
+        const pv = { x:pos[a*3]*it+pos[b*3]*t, y:pos[a*3+1]*it+pos[b*3+1]*t, z:pos[a*3+2]*it+pos[b*3+2]*t,
+          u:uv?uv[a*2]*it+uv[b*2]*t:0, v:uv?uv[a*2+1]*it+uv[b*2+1]*t:0,
+          r:bc[a*3]*it+bc[b*3]*t, g:bc[a*3+1]*it+bc[b*3+1]*t, b:bc[a*3+2]*it+bc[b*3+2]*t, m:mk[a]*it+mk[b]*t };
+        const id = sV.length; sV.push(pv); sP.push(pv.x,pv.y,pv.z); eM.set(k, id); return id;
+      };
+      const cE = [], tc = idx ? idx.count/3 : vc/3;
+      for (let t = 0; t < tc; t++) {
+        const a=idx?idx.getX(t*3):t*3, b=idx?idx.getX(t*3+1):t*3+1, c=idx?idx.getX(t*3+2):t*3+2;
+        const cnt=(dist[a]<=0?1:0)+(dist[b]<=0?1:0)+(dist[c]<=0?1:0);
+        if (cnt===1) { let v0=a,v1=b,v2=c; if(dist[b]<=0){v0=b;v1=c;v2=a;} else if(dist[c]<=0){v0=c;v1=a;v2=b;} const p01=gEV(v0,v1),p02=gEV(v0,v2); if(p02!==p01) cE.push([p02,p01]); }
+        else if (cnt===2) { let v0=a,v1=b,v2=c; if(dist[b]>0){v0=b;v1=c;v2=a;} else if(dist[c]>0){v0=c;v1=a;v2=b;} const p01=gEV(v0,v1),p02=gEV(v0,v2); if(p01!==p02) cE.push([p01,p02]); }
+      }
+      if (cE.length < 3) return [];
+      const loops = chainCapEdges(cE, sP); if (!loops.length) return [];
+      const basis = buildCapBasis(pl.normal);
+      const ptsList = loops.map(lp => lp.map(vi => ({ u: sV[vi].x*basis.u.x+sV[vi].y*basis.u.y+sV[vi].z*basis.u.z, v: sV[vi].x*basis.v.x+sV[vi].y*basis.v.y+sV[vi].z*basis.v.z })));
+      const out = [];
+      for (const ts of triangulateLoopsWithHoles(ptsList, loops)) for (let i = 0; i < ts.length; i += 3) emitFanTris(out, [sV[ts[i]], sV[ts[i+1]], sV[ts[i+2]]], pl.normal);
+      return out;
+    }
+    function buildWeldedFromGroupedTris(tris, name) {
+      if (!tris.length) return null;
+      const pos=[], uv=[], bc=[], mk=[], idx=[], wm=new Map();
+      // Weld per shading group so outer clay shell stays smooth while cut walls stay razor-sharp and flat
+      const gv = (pv, group) => {
+        const k = `${group}_${Math.round(pv.x*5000)}_${Math.round(pv.y*5000)}_${Math.round(pv.z*5000)}`;
+        if (wm.has(k)) return wm.get(k);
+        const id = pos.length/3; pos.push(pv.x,pv.y,pv.z); uv.push(pv.u,pv.v); bc.push(pv.r,pv.g,pv.b); mk.push(group === 0 ? pv.m : 0); wm.set(k, id); return id;
+      };
+      for (const gt of tris) { const a=gv(gt.tri[0], gt.group), b=gv(gt.tri[1], gt.group), c=gv(gt.tri[2], gt.group); if(a!==b&&b!==c&&a!==c) idx.push(a,b,c); }
+      if (!idx.length) return null;
+      const g = new THREE.BufferGeometry();
+      g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+      g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(bc), 3));
+      g.setIndex(idx);
+      return createMeshData(g, name, false, new Float32Array(bc), new Float32Array(mk));
+    }
+    function applyBoxClipNdc(minX, maxX, minY, maxY) {
+      if (maxX - minX < 0.01 || maxY - minY < 0.01) return null;
+      const cW = new THREE.Vector3((minX+maxX)*0.5, (minY+maxY)*0.5, 0).unproject(camera);
+      const pairs = [
+        [{x:minX,y:minY},{x:minX,y:maxY}], [{x:maxX,y:maxY},{x:maxX,y:minY}],
+        [{x:maxX,y:minY},{x:minX,y:minY}], [{x:minX,y:maxY},{x:maxX,y:maxY}],
+      ];
+      const invW = sculptMesh.matrixWorld.clone().invert();
+      const basePlanes = [];
+      for (const [a, b] of pairs) {
+        const wp = buildWorldCutPlaneFromNdc(a, b, false); if (!wp) return null;
+        if (wp.distanceToPoint(cW) < 0) wp.negate();
+        basePlanes.push(wp.applyMatrix4(invW));
+      }
+      const baseThrow = new THREE.Vector3(0,0,-1).applyQuaternion(camera.quaternion).negate().applyMatrix3(new THREE.Matrix3().setFromMatrix4(invW)).normalize();
+      let curr = meshData, remV = 0, remT = 0; const detached = [];
+      for (const [sx, sy, sz] of symSigns()) {
+        const pls = basePlanes.map(bp => {
+          const n = new THREE.Vector3(bp.normal.x*sx, bp.normal.y*sy, bp.normal.z*sz);
+          const l = n.length() || 1; n.divideScalar(l); return new THREE.Plane(n, bp.constant / l);
+        });
+        const geo = curr.geometry, pos = geo.getAttribute('position').array, uvA = geo.getAttribute('uv'), uv = uvA ? uvA.array : null;
+        const bc = curr.baseColors, mk = curr.masks, idx = geo.getIndex(), vc = curr.vertexCount, tc = idx ? idx.count/3 : vc/3;
+        const rv = (i) => ({ x:pos[i*3], y:pos[i*3+1], z:pos[i*3+2], u:uv?uv[i*2]:0, v:uv?uv[i*2+1]:0, r:bc[i*3], g:bc[i*3+1], b:bc[i*3+2], m:mk[i] });
+        const kept=[], rem=[], tDir=new THREE.Vector3(baseThrow.x*sx,baseThrow.y*sy,baseThrow.z*sz).normalize(); let lrT=0, lrV=0;
+        const emitGrouped = (dst, poly, group, dn) => {
+          const tmp = [];
+          emitFanTris(tmp, poly, dn);
+          for (const tri of tmp) dst.push({ tri, group });
+        };
+        for (let i=0;i<vc;i++) {
+          if (mk[i]>0.5) continue; let all=true;
+          for (let p=0;p<4;p++) if (pls[p].normal.x*pos[i*3]+pls[p].normal.y*pos[i*3+1]+pls[p].normal.z*pos[i*3+2]+pls[p].constant<0){all=false;break;}
+          if (all) lrV++;
+        }
+        const wallRawEdges = [[], [], [], []];
+        for (let t=0;t<tc;t++) {
+          const a=idx?idx.getX(t*3):t*3, b=idx?idx.getX(t*3+1):t*3+1, c=idx?idx.getX(t*3+2):t*3+2;
+          const va=rv(a),vb=rv(b),vc0=rv(c);
+          if (va.m>0.5 && vb.m>0.5 && vc0.m>0.5) { kept.push({ tri:[va,vb,vc0], group:0 }); continue; }
+          let poly=[va,vb,vc0];
+          for (let p=0;p<4;p++) {
+            const { inside, outside } = splitPolyByPlane(poly, pls[p], 1 << p);
+            if (outside.length>=3) emitGrouped(kept, outside, 0);
+            poly = inside; if (poly.length<3) break;
+          }
+          if (poly.length>=3) {
+            const rn = poly.length;
+            for (let i=0;i<rn;i++) {
+              const ea = poly[i], eb = poly[(i+1)%rn];
+              const shared = (ea.onPlane || 0) & (eb.onPlane || 0);
+              if (!shared) continue;
+              const dx=eb.x-ea.x, dy=eb.y-ea.y, dz=eb.z-ea.z;
+              if (dx*dx+dy*dy+dz*dz < 1e-12) continue;
+              for (let p=0;p<4;p++) if (shared & (1<<p)) wallRawEdges[p].push([ea, eb]);
+            }
+            emitGrouped(rem, poly, 0); lrT++;
+          }
+        }
+        if (lrT && kept.length) {
+          const pk5 = (pv) => `${Math.round(pv.x*5000)}_${Math.round(pv.y*5000)}_${Math.round(pv.z*5000)}`;
+          for (let p=0;p<4;p++) {
+            const negN = pls[p].normal.clone().negate();
+            const dirCnt = new Map();
+            for (const [ea, eb] of wallRawEdges[p]) {
+              const ka = pk5(ea), kb = pk5(eb); if (ka === kb) continue;
+              const rK = `${kb}->${ka}`, rvE = dirCnt.get(rK);
+              if (rvE && rvE.count > 0) rvE.count--;
+              else { const fK = `${ka}->${kb}`, ex = dirCnt.get(fK); if (ex) ex.count++; else dirCnt.set(fK, { count: 1, a: ea, b: eb }); }
+            }
+            const wVerts = [], wPos = [], vMap = new Map();
+            const addWV = (pv) => { const k = pk5(pv); if (vMap.has(k)) return vMap.get(k); const id = wVerts.length; wVerts.push({ ...pv, m: 0 }); wPos.push(pv.x,pv.y,pv.z); vMap.set(k, id); return id; };
+            const cEdges = [], inD = new Map(), outD = new Map();
+            for (const e of dirCnt.values()) for (let c=0;c<e.count;c++) { const ia=addWV(e.a), ib=addWV(e.b); cEdges.push([ia, ib]); outD.set(ia,(outD.get(ia)||0)+1); inD.set(ib,(inD.get(ib)||0)+1); }
+            if (cEdges.length) {
+              const openV = [];
+              for (let id=0;id<wVerts.length;id++) { const imb=(inD.get(id)||0)-(outD.get(id)||0); if (imb!==0) openV.push({ id, imb }); }
+              if (openV.length) {
+                for (let q=0;q<4;q++) {
+                  if (q===p || Math.abs(pls[p].normal.dot(pls[q].normal)) > 0.99) continue;
+                  const lDir = new THREE.Vector3().crossVectors(pls[p].normal, pls[q].normal).normalize();
+                  const onC = [];
+                  for (const ov of openV) {
+                    const pv = wVerts[ov.id];
+                    const dQ = pls[q].normal.x*pv.x + pls[q].normal.y*pv.y + pls[q].normal.z*pv.z + pls[q].constant;
+                    if (Math.abs(dQ) < 2e-3) {
+                      const s = pv.x*lDir.x + pv.y*lDir.y + pv.z*lDir.z, tms = Math.abs(ov.imb);
+                      for (let k=0;k<tms;k++) onC.push({ id: ov.id, s, imb: ov.imb > 0 ? 1 : -1 });
+                    }
+                  }
+                  onC.sort((x, y) => x.s - y.s);
+                  for (let i=0;i+1<onC.length;i+=2) {
+                    const c0=onC[i], c1=onC[i+1]; if (c0.id===c1.id) continue;
+                    cEdges.push(c0.imb < 0 && c1.imb > 0 ? [c1.id, c0.id] : [c0.id, c1.id]);
+                  }
+                }
+              }
+            }
+            let builtExact = false;
+            if (cEdges.length >= 3) {
+              const loops = chainCapEdges(cEdges, wPos);
+              if (loops.length) {
+                const basis = buildCapBasis(pls[p].normal);
+                const ptsList = loops.map(lp => lp.map(vi => ({ u: wVerts[vi].x*basis.u.x+wVerts[vi].y*basis.u.y+wVerts[vi].z*basis.u.z, v: wVerts[vi].x*basis.v.x+wVerts[vi].y*basis.v.y+wVerts[vi].z*basis.v.z })));
+                let emitted = 0;
+                for (const ts of triangulateLoopsWithHoles(ptsList, loops)) {
+                  for (let i=0;i<ts.length;i+=3) {
+                    const tri = [wVerts[ts[i]], wVerts[ts[i+1]], wVerts[ts[i+2]]];
+                    emitGrouped(kept, tri, p+1, pls[p].normal);
+                    emitGrouped(rem, tri, p+1, negN);
+                    emitted++;
+                  }
+                }
+                builtExact = emitted > 0;
+              }
+            }
+            if (!builtExact) {
+              for (const ct of buildPlaneCrossTris(curr, pls[p])) {
+                let poly = ct;
+                for (let q=0;q<4;q++) { if (q===p) continue; poly = splitPolyByPlane(poly, pls[q]).inside; if (poly.length<3) break; }
+                if (poly.length>=3) { emitGrouped(kept, poly, p+1, pls[p].normal); emitGrouped(rem, poly, p+1, negN); }
+              }
+            }
+          }
+          const nm = buildWeldedFromGroupedTris(kept, curr.name);
+          if (nm) {
+            curr = nm; remV += Math.max(lrV, 1); remT += lrT;
+            const dm = buildWeldedFromGroupedTris(rem, `${curr.name}_cut`);
+            if (dm) detached.push({ geometry: dm.geometry, direction: tDir });
+          }
+        }
+      }
+      if (!remT) { detached.forEach(c => c.geometry.dispose()); return null; }
+      return { meshData: curr, removedVertices: remV, removedTriangles: remT, detached };
     }
 
     window.addEventListener('pointermove', (e) => {
@@ -2616,24 +3559,16 @@
         } else if (d.kind === 'clipLine') {
           const invert = e.altKey || app.clipPlane.invert;
           const res = applyLineClipNdc({ x: sx, y: sy }, { x: ex, y: ey }, invert);
-          if (res) { pushUndo(snap); applyMeshData(res.meshData, false); notify(`Sliced off ${res.removedTriangles.toLocaleString()} tris`); }
+          if (res) { pushUndo(snap); applyMeshData(res.meshData, false); spawnDetachedChunks(res.detached); notify(`Sliced off ${res.removedTriangles.toLocaleString()} tris`); }
         } else if (d.kind === 'clipSpline') {
           const invert = e.altKey || app.clipPlane.invert;
           const rawPts = d.points && d.points.length >= 2 ? d.points : [{ x: d.sx, y: d.sy }, { x: d.cx, y: d.cy }];
           const ndcPts = rawPts.map(pt => ({ x: (pt.x/r.width)*2-1, y: -(pt.y/r.height)*2+1 }));
           const res = applySplineClipNdc(ndcPts, invert);
-          if (res) { pushUndo(snap); applyMeshData(res.meshData, false); notify(`Spline-sliced off ${res.removedTriangles.toLocaleString()} tris`); }
+          if (res) { pushUndo(snap); applyMeshData(res.meshData, false); spawnDetachedChunks(res.detached); notify(`Spline-sliced off ${res.removedTriangles.toLocaleString()} tris`); }
         } else if (d.kind === 'clipBox') {
-          const minX = Math.min(sx,ex), maxX = Math.max(sx,ex), minY = Math.min(sy,ey), maxY = Math.max(sy,ey);
-          let curr = meshData, remV = 0, remT = 0;
-          for (const [ssx, ssy, ssz] of symSigns()) {
-            const res = sliceMeshBySDF(curr, (x, y, z) => {
-              _v.set(x*ssx, y*ssy, z*ssz).applyMatrix4(sculptMesh.matrixWorld).project(camera);
-              return Math.min(_v.x - minX, maxX - _v.x, _v.y - minY, maxY - _v.y);
-            });
-            if (res) { curr = res.meshData; remV += res.removedVertices; remT += res.removedTriangles; }
-          }
-          if (remV) { pushUndo(snap); applyMeshData(curr, false); notify(`Cut out ${remT.toLocaleString()} tris`); }
+          const res = applyBoxClipNdc(Math.min(sx,ex), Math.max(sx,ex), Math.min(sy,ey), Math.max(sy,ey));
+          if (res) { pushUndo(snap); applyMeshData(res.meshData, false); spawnDetachedChunks(res.detached); notify(`Cut out ${res.removedTriangles.toLocaleString()} tris`); }
         }
         return;
       }
@@ -3343,7 +4278,9 @@
         material.color.set(customTex ? '#ffffff' : p.baseColor);
         material.roughness = p.roughness; material.metalness = p.metalness;
         material.clearcoat = p.clearcoat; material.clearcoatRoughness = p.clearcoatRoughness;
-        material.envMapIntensity = p.envMapIntensity; material.needsUpdate = true; requestRender();
+        material.envMapIntensity = p.envMapIntensity; material.needsUpdate = true;
+        clipCapMat.color.copy(customTex ? new THREE.Color('#cfc6bd') : material.color).lerp(new THREE.Color('#d8cec4'), 0.14);
+        clipCapMat.needsUpdate = true; requestRender();
       };
       matBtnsEl.appendChild(btn);
     });
@@ -3506,23 +4443,43 @@
       const mirrorSelf = Boolean(app.symmetry[ax] && ax !== 'y'), absOff = Math.abs(off);
       const pick = (x, y, z) => ax === 'x' ? x : ax === 'y' ? y : z;
       const axisVec = (s) => new THREE.Vector3(ax === 'x' ? s : 0, ax === 'y' ? s : 0, ax === 'z' ? s : 0);
-      let res = null;
+      let res = null; const detached = [];
       if (mirrorSelf) {
         if (!inv) {
           let curr = meshData, remV = 0, remT = 0;
-          const r1 = sliceMeshBySDF(curr, (x, y, z) => pick(x, y, z) - absOff, () => axisVec(1));
-          if (r1) { curr = r1.meshData; remV += r1.removedVertices; remT += r1.removedTriangles; }
-          const r2 = sliceMeshBySDF(curr, (x, y, z) => -absOff - pick(x, y, z), () => axisVec(-1));
-          if (r2) { curr = r2.meshData; remV += r2.removedVertices; remT += r2.removedTriangles; }
-          if (remV) res = { meshData: curr, removedVertices: remV, removedTriangles: remT };
+          const e1 = (x, y, z) => pick(x, y, z) - absOff;
+          const c1 = extractDetachedChunk(curr, e1, axisVec(1), () => axisVec(1));
+          const r1 = sliceMeshBySDF(curr, e1, () => axisVec(1));
+          if (r1) { curr = r1.meshData; remV += r1.removedVertices; remT += r1.removedTriangles; if (c1) detached.push(c1); } else if (c1) c1.geometry.dispose();
+          const e2 = (x, y, z) => -absOff - pick(x, y, z);
+          const c2 = extractDetachedChunk(curr, e2, axisVec(-1), () => axisVec(-1));
+          const r2 = sliceMeshBySDF(curr, e2, () => axisVec(-1));
+          if (r2) { curr = r2.meshData; remV += r2.removedVertices; remT += r2.removedTriangles; if (c2) detached.push(c2); } else if (c2) c2.geometry.dispose();
+          if (remV) res = { meshData: curr, removedVertices: remV, removedTriangles: remT, detached };
+          else detached.forEach(c => c.geometry.dispose());
         } else {
-          res = sliceMeshBySDF(meshData, (x, y, z) => absOff - Math.abs(pick(x, y, z)), (cx, cy, cz) => axisVec(pick(cx, cy, cz) >= 0 ? -1 : 1));
+          const eB = (x, y, z) => absOff - Math.abs(pick(x, y, z));
+          const cn = (cx, cy, cz) => axisVec(pick(cx, cy, cz) >= 0 ? -1 : 1);
+          const ch = extractDetachedChunk(meshData, eB, axisVec(1), cn, null, false);
+          res = sliceMeshBySDF(meshData, eB, cn, null, false);
+          if (res && ch) res.detached = [ch]; else if (ch) ch.geometry.dispose();
         }
       } else {
-        res = sliceMeshBySDF(meshData, (x, y, z) => inv ? (pick(x, y, z) - off) : (off - pick(x, y, z)), () => axisVec(inv ? 1 : -1));
+        const eD = (x, y, z) => inv ? (pick(x, y, z) - off) : (off - pick(x, y, z));
+        const cn = axisVec(inv ? 1 : -1);
+        const ch = extractDetachedChunk(meshData, eD, cn, () => cn);
+        res = sliceMeshBySDF(meshData, eD, () => cn);
+        if (res && ch) res.detached = [ch]; else if (ch) ch.geometry.dispose();
       }
-      if (res) { pushUndo(snap); applyMeshData(res.meshData, false); notify(`Sliced off ${res.removedTriangles.toLocaleString()} tris along ${ax.toUpperCase()} plane`); }
-      else notify('No unmasked geometry intersects the clip side.');
+      if (res) {
+        pushUndo(snap);
+        app.clipPlane.cutaway = false;
+        document.getElementById('clip-cutaway-btn').classList.remove('subtle-active');
+        updateClipVisuals();
+        applyMeshData(res.meshData, false);
+        spawnDetachedChunks(res.detached);
+        notify(`Sliced off ${res.removedTriangles.toLocaleString()} tris along ${ax.toUpperCase()} plane`);
+      } else notify('No unmasked geometry intersects the clip side.');
     };
 
     // Texture & lighting
@@ -3569,15 +4526,133 @@
       document.getElementById('tex-upload-btn').classList.remove('hidden');
       requestRender();
     };
+    const THEME_DEFS = {
+      dark: { bg: '#191c22', gm: 0x383f4d, gs: 0x252a34, light: false },
+      light: { bg: '#e4e8ef', gm: 0x9aa4b4, gs: 0xcbd2dc, light: true },
+      ocean: { bg: '#0c1c2c', gm: 0x23597d, gs: 0x14304a, light: false },
+      sunset: { bg: '#22151c', gm: 0x633845, gs: 0x38202b, light: false },
+      forest: { bg: '#11201a', gm: 0x2e5c47, gs: 0x1b362a, light: false },
+    };
+    const I18N_DATA = {
+      en: {
+        modes: { sculpt: 'Sculpt', mask: 'Mask', clip: 'Clip', texture: 'Texture' },
+        export: 'Export', install: 'Install', newBtn: 'New', importBtn: 'Import',
+        subdivideBtn: 'Subdivide', optimizeBtn: 'Optimize', optimizeTitle: 'Optimize Polygons',
+        applyOptimize: 'Apply Optimization', controls: 'Controls', hide: 'Hide', show: 'Controls',
+        front: 'Front', side: 'Side', top: 'Top', back: 'Back', iso: 'Iso',
+        themes: { dark: 'Dark', light: 'Light', ocean: 'Ocean', sunset: 'Sunset', forest: 'Forest' },
+        brushes: { draw: 'Draw', clay: 'Clay', smooth: 'Smooth', inflate: 'Inflate', pinch: 'Pinch', crease: 'Crease', flatten: 'Flatten', grab: 'Grab' },
+        maskTools: { maskBrush: 'Paint Mask', unmaskBrush: 'Erase Mask', boxMask: 'Box Mask' },
+        clipTools: { clipLine: 'Flat Slice', clipSpline: 'Spline Slice', clipBox: 'Trim Box', clipPlane: 'Slice Plane' },
+        lights: { studio: 'Studio', warm: 'Warm', cool: 'Cool', dramatic: 'Rim' },
+        prims: { bust: 'Classical Bust', sphere: 'Clay Sphere', cube: 'Sculpt Block', flatCube: 'Plain Cube', torus: 'Torus Ring', cylinder: 'Cylinder', icosahedron: 'Low-Poly Core' },
+        applySlice: 'Apply Slice', flipSide: 'Flip Side', exportTitle: 'Export 3D Model', cancel: 'Cancel',
+        hint: 'Drag on mesh to sculpt · Shift smooth · Alt invert · Drag background to orbit',
+      },
+      tr: {
+        modes: { sculpt: 'Heykel', mask: 'Maske', clip: 'Kes', texture: 'Doku' },
+        export: 'Dışa Aktar', install: 'Yükle', newBtn: 'Yeni', importBtn: 'İçe Aktar',
+        subdivideBtn: 'Böl', optimizeBtn: 'Optimize Et', optimizeTitle: 'Poligon Optimize Et',
+        applyOptimize: 'Optimizasyonu Uygula', controls: 'Kontroller', hide: 'Gizle', show: 'Kontroller',
+        front: 'Ön', side: 'Yan', top: 'Üst', back: 'Arka', iso: 'İzo',
+        themes: { dark: 'Koyu', light: 'Açık', ocean: 'Okyanus', sunset: 'Günbatımı', forest: 'Orman' },
+        brushes: { draw: 'Çiz', clay: 'Kil', smooth: 'Yumuşat', inflate: 'Şişir', pinch: 'Sıkıştır', crease: 'Oyuk', flatten: 'Düzleştir', grab: 'Çek' },
+        maskTools: { maskBrush: 'Maske Boya', unmaskBrush: 'Maske Sil', boxMask: 'Kutu Maske' },
+        clipTools: { clipLine: 'Düz Kes', clipSpline: 'Spline Kes', clipBox: 'Kutu Kes', clipPlane: 'Kesit Düzlemi' },
+        lights: { studio: 'Stüdyo', warm: 'Sıcak', cool: 'Soğuk', dramatic: 'Dramatik' },
+        prims: { bust: 'Klasik Büst', sphere: 'Kil Küre', cube: 'Yumuşak Blok', flatCube: 'Düz Küp', torus: 'Halka', cylinder: 'Silindir', icosahedron: 'Düşük Poligon' },
+        applySlice: 'Kes ve Kopar', flipSide: 'Yönü Çevir', exportTitle: '3D Modeli Dışa Aktar', cancel: 'İptal',
+        hint: 'Şekillendirmek için sürükle · Shift yumuşat · Alt oy · Boşlukta çevir',
+      },
+    };
+    function syncSceneThemeAndLight() {
+      const td = THEME_DEFS[app.theme] || THEME_DEFS.dark;
+      scene.background.set(td.bg);
+      scene.fog.color.set(td.bg);
+      renderer.setClearColor(new THREE.Color(td.bg), 1);
+      floorGroup.remove(grid);
+      grid.geometry.dispose();
+      (Array.isArray(grid.material) ? grid.material : [grid.material]).forEach(m => m.dispose());
+      grid = new THREE.GridHelper(12, 24, td.gm, td.gs);
+      (Array.isArray(grid.material) ? grid.material : [grid.material]).forEach(m => { m.transparent = true; m.opacity = td.light ? 0.65 : 0.55; m.depthWrite = false; });
+      floorGroup.add(grid);
+      plinth.material.color.set(td.light ? 0x0f172a : 0xffffff);
+      plinth.material.opacity = td.light ? 0.14 : 0.12;
+      const l = app.lighting;
+      if (l === 'warm') { keyLight.color.set('#ffd9b3'); keyLight.intensity = td.light ? 2.1 : 2.4; hemiLight.color.set('#f5e1c8'); hemiLight.groundColor.set(td.light ? '#cbd5e1' : '#382b23'); hemiLight.intensity = td.light ? 1.05 : 0.72; rimLight.color.set('#ffba82'); rimLight.intensity = 0.85; }
+      else if (l === 'cool') { keyLight.color.set('#eaf2ff'); keyLight.intensity = td.light ? 1.9 : 2.05; hemiLight.color.set('#a8c7f0'); hemiLight.groundColor.set(td.light ? '#cbd5e1' : '#222833'); hemiLight.intensity = td.light ? 1.15 : 0.92; rimLight.color.set('#7fb2ff'); rimLight.intensity = 1.1; }
+      else if (l === 'dramatic') { keyLight.color.set('#fff0de'); keyLight.intensity = 2.8; hemiLight.color.set(td.light ? '#94a3b8' : '#7a8da6'); hemiLight.groundColor.set(td.light ? '#94a3b8' : '#141416'); hemiLight.intensity = td.light ? 0.6 : 0.38; rimLight.color.set('#b8d4ff'); rimLight.intensity = 1.5; }
+      else { keyLight.color.set('#ffeedb'); keyLight.intensity = td.light ? 1.95 : 2.1; hemiLight.color.set(td.light ? '#e2e8f0' : '#c8daf5'); hemiLight.groundColor.set(td.light ? '#cbd5e1' : '#4a4139'); hemiLight.intensity = td.light ? 1.1 : 0.96; rimLight.color.set('#9bc0f0'); rimLight.intensity = 0.95; }
+      requestRender();
+    }
+    function applyTheme(id) {
+      if (!THEME_DEFS[id]) return;
+      app.theme = id;
+      document.documentElement.dataset.theme = id;
+      try { localStorage.setItem('forma-sculpt-theme', id); } catch {}
+      document.querySelectorAll('[data-theme-id]').forEach(x => x.classList.toggle('active', x.dataset.themeId === id));
+      syncSceneThemeAndLight();
+    }
+    function applyLang(lang) {
+      if (!I18N_DATA[lang]) return;
+      app.lang = lang;
+      const d = I18N_DATA[lang];
+      document.documentElement.lang = lang;
+      try { localStorage.setItem('forma-sculpt-lang', lang); } catch {}
+      document.getElementById('lang-btn').textContent = lang === 'en' ? 'TR' : 'EN';
+      document.querySelectorAll('[data-mode]').forEach(b => { if (d.modes[b.dataset.mode]) b.textContent = d.modes[b.dataset.mode]; });
+      document.getElementById('open-export-btn').textContent = d.export;
+      document.getElementById('pwa-install-label').textContent = d.install;
+      document.getElementById('new-menu-btn').textContent = d.newBtn;
+      document.getElementById('import-btn').textContent = d.importBtn;
+      document.getElementById('subdivide-btn').textContent = d.subdivideBtn;
+      document.getElementById('optimize-btn').textContent = d.optimizeBtn;
+      document.getElementById('apply-optimize-btn').textContent = d.applyOptimize;
+      document.getElementById('dock-title-label').textContent = d.controls;
+      document.getElementById('dock-toggle-label').textContent = app.dockCollapsed ? d.show : d.hide;
+      document.getElementById('apply-clip-btn').textContent = d.applySlice;
+      document.getElementById('clip-flip-btn').textContent = d.flipSide;
+      document.getElementById('export-title').textContent = d.exportTitle;
+      document.getElementById('dock-hint').textContent = d.hint;
+      document.querySelectorAll('[data-theme-label]').forEach(el => { const k = el.dataset.themeLabel; if (d.themes[k]) el.textContent = d.themes[k]; });
+      document.querySelectorAll('[data-brush]').forEach(el => { if (d.brushes[el.dataset.brush]) el.textContent = d.brushes[el.dataset.brush]; });
+      document.querySelectorAll('[data-mask-tool]').forEach(el => { if (d.maskTools[el.dataset.maskTool]) el.textContent = d.maskTools[el.dataset.maskTool]; });
+      document.querySelectorAll('[data-clip-tool]').forEach(el => { if (d.clipTools[el.dataset.clipTool]) el.textContent = d.clipTools[el.dataset.clipTool]; });
+      document.querySelectorAll('[data-light]').forEach(el => { if (d.lights[el.dataset.light]) el.textContent = d.lights[el.dataset.light]; });
+      document.querySelectorAll('[data-prim]').forEach(el => { if (d.prims[el.dataset.prim]) el.textContent = d.prims[el.dataset.prim]; });
+      const camMap = { front: d.front, right: d.side, top: d.top, back: d.back, perspective: d.iso };
+      document.querySelectorAll('[data-cam]').forEach(el => { if (camMap[el.dataset.cam]) el.textContent = camMap[el.dataset.cam]; });
+    }
+    const themeBtn = document.getElementById('theme-btn');
+    const themeMenu = document.getElementById('theme-menu');
+    themeBtn.onclick = (e) => {
+      e.stopPropagation();
+      const open = themeMenu.classList.toggle('open');
+      themeBtn.setAttribute('aria-expanded', String(open));
+    };
+    document.querySelectorAll('[data-theme-id]').forEach(b => b.onclick = () => {
+      applyTheme(b.dataset.themeId);
+      themeMenu.classList.remove('open');
+      themeBtn.setAttribute('aria-expanded', 'false');
+    });
+    window.addEventListener('pointerdown', (e) => {
+      if (!e.target.closest('.theme-wrap')) {
+        themeMenu.classList.remove('open');
+        themeBtn.setAttribute('aria-expanded', 'false');
+      }
+    });
+    document.getElementById('lang-btn').onclick = () => applyLang(app.lang === 'en' ? 'tr' : 'en');
     document.querySelectorAll('[data-light]').forEach(b => b.onclick = () => {
       const l = b.dataset.light; app.lighting = l;
       document.querySelectorAll('[data-light]').forEach(x => x.classList.toggle('active', x.dataset.light === l));
-      if (l === 'warm') { scene.background.set('#1c1917'); scene.fog.color.set('#1c1917'); keyLight.color.set('#ffd9b3'); keyLight.intensity = 2.4; hemiLight.color.set('#f5e1c8'); hemiLight.groundColor.set('#382b23'); hemiLight.intensity = 0.72; rimLight.color.set('#ffba82'); rimLight.intensity = 0.85; }
-      else if (l === 'cool') { scene.background.set('#141922'); scene.fog.color.set('#141922'); keyLight.color.set('#eaf2ff'); keyLight.intensity = 2.05; hemiLight.color.set('#a8c7f0'); hemiLight.groundColor.set('#222833'); hemiLight.intensity = 0.92; rimLight.color.set('#7fb2ff'); rimLight.intensity = 1.1; }
-      else if (l === 'dramatic') { scene.background.set('#101114'); scene.fog.color.set('#101114'); keyLight.color.set('#fff0de'); keyLight.intensity = 2.8; hemiLight.color.set('#7a8da6'); hemiLight.groundColor.set('#141416'); hemiLight.intensity = 0.38; rimLight.color.set('#b8d4ff'); rimLight.intensity = 1.5; }
-      else { scene.background.set('#191c22'); scene.fog.color.set('#191c22'); keyLight.color.set('#ffeedb'); keyLight.intensity = 2.1; hemiLight.color.set('#bfd3f2'); hemiLight.groundColor.set('#2f2924'); hemiLight.intensity = 0.85; rimLight.color.set('#9bc0f0'); rimLight.intensity = 0.95; }
-      requestRender();
+      syncSceneThemeAndLight();
     });
+    try {
+      const st = localStorage.getItem('forma-sculpt-theme');
+      const sl = localStorage.getItem('forma-sculpt-lang');
+      if (st && THEME_DEFS[st]) applyTheme(st);
+      if (sl && I18N_DATA[sl]) applyLang(sl);
+    } catch {}
 
     // Left/Right HUD buttons
     document.getElementById('new-menu-btn').onclick = () => document.getElementById('new-menu').classList.toggle('open');
@@ -3664,17 +4739,15 @@
     let dockDrag = null, dockSuppressClick = false;
     function clampDockOffset(x, y) {
       const vw = window.innerWidth, vh = window.innerHeight;
-      const tabW = dockHeader.offsetWidth || 160, tabH = dockHeader.offsetHeight || 32;
-      const dockH = app.dockCollapsed ? tabH : (dockShell.offsetHeight || tabH);
-      const maxX = Math.max(0, vw * 0.5 - tabW * 0.5 - 8);
-      const minY = Math.min(0, -(vh - 16 - dockH - 58));
-      return { x: Math.round(Math.max(-maxX, Math.min(maxX, x))), y: Math.round(Math.max(minY, Math.min(12, y))) };
+      const paneW = dockShell.offsetWidth || 256;
+      const maxX = Math.max(0, vw - paneW - 24);
+      const maxY = Math.max(0, vh - 190);
+      return { x: Math.round(Math.max(-4, Math.min(maxX, x))), y: Math.round(Math.max(-72, Math.min(maxY, y))) };
     }
     function applyDockTransform() {
       const moved = Math.abs(dockOffset.x) > 1 || Math.abs(dockOffset.y) > 1;
       dockShell.classList.toggle('moved', moved);
-      const collapseY = (app.dockCollapsed && !moved) ? 'calc(100% - 30px)' : '0px';
-      dockShell.style.transform = `translate(calc(-50% + ${dockOffset.x}px), calc(${collapseY} + ${dockOffset.y}px))`;
+      dockShell.style.transform = `translate(${dockOffset.x}px, ${dockOffset.y}px)`;
     }
     function resetDockPos() {
       dockOffset.x = 0; dockOffset.y = 0; applyDockTransform();
@@ -3721,8 +4794,8 @@
       if (dockSuppressClick) { dockSuppressClick = false; return; }
       app.dockCollapsed = !app.dockCollapsed;
       dockShell.classList.toggle('collapsed', app.dockCollapsed);
-      document.getElementById('touch-rail').classList.toggle('dock-collapsed', app.dockCollapsed);
-      document.getElementById('dock-toggle-label').textContent = app.dockCollapsed ? 'Show Controls' : 'Hide Controls';
+      const d = I18N_DATA[app.lang] || I18N_DATA.en;
+      document.getElementById('dock-toggle-label').textContent = app.dockCollapsed ? d.show : d.hide;
       applyDockTransform();
     };
 
@@ -3824,13 +4897,32 @@
       if (['INPUT','SELECT','TEXTAREA'].includes(e.target.tagName)) return;
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? redo() : undo(); return; }
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'y') { e.preventDefault(); redo(); return; }
+      const code = e.code;
       const k = e.key.toLowerCase();
-      if (e.key === '"' || e.key === 'é' || e.code === 'Backquote' || k === 'h') { e.preventDefault(); document.getElementById('dock-toggle').click(); return; }
+      if (e.key === '"' || e.key === 'é' || code === 'Backquote' || k === 'h') { e.preventDefault(); document.getElementById('dock-toggle').click(); return; }
       if (e.metaKey || e.ctrlKey || e.altKey) return;
-      if (k === 's') { setMode('sculpt'); notify('Mode: Sculpt'); }
-      else if (k === 'm') { setMode('mask'); notify('Mode: Mask'); }
-      else if (k === 'c') { setMode('clip'); notify('Mode: Clip'); }
-      else if (k === 't') { setMode('texture'); notify('Mode: Texture'); }
+      const quickModes = ['sculpt', 'mask', 'clip'];
+      const quickNames = { sculpt: 'Sculpt', mask: 'Mask', clip: 'Clip' };
+      if (e.key === 'Tab') {
+        e.preventDefault();
+        const ci = quickModes.indexOf(app.mode);
+        const nm = ci === -1 ? 'sculpt' : quickModes[(ci + (e.shiftKey ? -1 : 1) + 3) % 3];
+        setMode(nm); notify(`${quickNames[nm]} (Tab)`); return;
+      }
+      if (k === 'q' || code === 'KeyQ') {
+        const ci = quickModes.indexOf(app.mode);
+        const nm = ci === -1 ? 'clip' : quickModes[(ci + 2) % 3];
+        setMode(nm); notify(`${quickNames[nm]} (Q)`); return;
+      }
+      if (k === 'e' || code === 'KeyE') {
+        const ci = quickModes.indexOf(app.mode);
+        const nm = ci === -1 ? 'sculpt' : quickModes[(ci + 1) % 3];
+        setMode(nm); notify(`${quickNames[nm]} (E)`); return;
+      }
+      if (k === 's' || code === 'KeyS') { setMode('sculpt'); notify('Mode: Sculpt'); }
+      else if (k === 'm' || code === 'KeyM') { setMode('mask'); notify('Mode: Mask'); }
+      else if (k === 'c' || code === 'KeyC') { setMode('clip'); notify('Mode: Clip'); }
+      else if (k === 't' || code === 'KeyT') { setMode('texture'); notify('Mode: Texture'); }
       else if (k === '[') syncRadius(Math.max(0.05, +(app.radius - 0.04).toFixed(2)));
       else if (k === ']') syncRadius(Math.min(0.85, +(app.radius + 0.04).toFixed(2)));
       else if (k === 'w') document.getElementById('wire-btn').click();

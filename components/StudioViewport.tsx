@@ -39,6 +39,7 @@ import {
   maskByCavity,
   maskByHeight,
   sharpenMask,
+  type DetachedChunk,
   type GrabCache,
 } from '@/lib/sculpt/engine';
 import {
@@ -69,6 +70,7 @@ import {
   type StudioMode,
   type TextureSettings,
 } from '@/lib/sculpt/types';
+import { THEME_OPTIONS, type ThemeId } from '@/lib/sculpt/preferences';
 
 export interface StudioViewportHandle {
   undo: () => void;
@@ -111,6 +113,7 @@ interface StudioViewportProps {
   showWireframe: boolean;
   showGrid: boolean;
   ortho?: boolean;
+  theme: ThemeId;
   onStatsChange: (stats: MeshStats) => void;
   onHistoryChange: (history: HistoryState) => void;
   onNotify: (message: string, kind?: 'info' | 'error') => void;
@@ -211,10 +214,16 @@ export const StudioViewport = forwardRef<
     hemiLight: THREE.HemisphereLight;
     rimLight: THREE.DirectionalLight;
     floorGroup: THREE.Group;
+    grid: THREE.GridHelper;
+    plinthRing: THREE.Mesh;
     clipGroup: THREE.Group;
     clipPlaneMesh: THREE.Mesh;
     clipBorder: THREE.LineSegments;
     clipThreePlane: THREE.Plane;
+    stencilBackMesh: THREE.Mesh;
+    stencilFrontMesh: THREE.Mesh;
+    clipCapMesh: THREE.Mesh;
+    clipCapMat: THREE.MeshStandardMaterial;
     cursorGroup: THREE.Group;
     cursorRings: THREE.LineLoop[];
     bumpTex: THREE.CanvasTexture | null;
@@ -240,6 +249,14 @@ export const StudioViewport = forwardRef<
     grabCaches: GrabCache[] | null;
     grabStartPoint: THREE.Vector3;
     overlayStart: OverlayDrag | null;
+    detachedChunks: {
+      mesh: THREE.Mesh;
+      vel: THREE.Vector3;
+      rotVel: THREE.Vector3;
+      age: number;
+      maxAge: number;
+      mat: THREE.MeshStandardMaterial;
+    }[];
   } | null>(null);
 
   const emitStats = () => {
@@ -278,6 +295,8 @@ export const StudioViewport = forwardRef<
     s.meshData = nextData;
     s.sculptMesh.geometry = nextData.geometry;
     s.wireOverlay.geometry = nextData.geometry;
+    s.stencilBackMesh.geometry = nextData.geometry;
+    s.stencilFrontMesh.geometry = nextData.geometry;
     if (!preserveTransform) {
       s.sculptMesh.position.set(0, 0, 0);
       s.sculptMesh.rotation.set(0, 0, 0);
@@ -296,6 +315,52 @@ export const StudioViewport = forwardRef<
       oldGeo.dispose();
     }
     emitStats();
+    s.requestRender();
+  };
+
+  const spawnDetachedChunks = (chunks?: DetachedChunk[]) => {
+    const s = stateRef.current;
+    if (!s || !chunks || chunks.length === 0) return;
+
+    const worldQuat = new THREE.Quaternion();
+    s.sculptMesh.getWorldQuaternion(worldQuat);
+
+    for (const chunk of chunks) {
+      chunk.geometry.computeVertexNormals();
+      const mat = new THREE.MeshStandardMaterial({
+        color: s.material.color.clone().lerp(new THREE.Color('#e06c4d'), 0.32),
+        roughness: 0.72,
+        metalness: 0.08,
+        transparent: true,
+        opacity: 0.96,
+      });
+      const mesh = new THREE.Mesh(chunk.geometry, mat);
+      mesh.position.copy(s.sculptMesh.position);
+      mesh.quaternion.copy(s.sculptMesh.quaternion);
+      mesh.scale.copy(s.sculptMesh.scale);
+      mesh.castShadow = !s.isSoftwareGl;
+      s.scene.add(mesh);
+
+      const dir = chunk.direction.clone().applyQuaternion(worldQuat).normalize();
+      if (dir.lengthSq() < 1e-6) dir.set(0, 1, 0);
+      const vel = dir.multiplyScalar(1.35);
+      vel.y += 0.45;
+
+      const rotVel = new THREE.Vector3(
+        (Math.random() - 0.5) * 2.1,
+        (Math.random() - 0.5) * 1.4,
+        (Math.random() - 0.5) * 2.1
+      );
+
+      s.detachedChunks.push({
+        mesh,
+        vel,
+        rotVel,
+        age: 0,
+        maxAge: 0.75,
+        mat,
+      });
+    }
     s.requestRender();
   };
 
@@ -373,15 +438,31 @@ export const StudioViewport = forwardRef<
       );
     }
 
-    if (active && clipPlane.enabled && clipPlane.previewCutaway) {
+    const showCap = Boolean(active && clipPlane.enabled && clipPlane.previewCutaway);
+    if (showCap) {
       s.material.clippingPlanes = [s.clipThreePlane];
       s.wireMaterial.clippingPlanes = [s.clipThreePlane];
-      s.material.side = THREE.DoubleSide;
+      s.material.side = THREE.FrontSide;
+      const capNormal = s.clipThreePlane.normal.clone().negate();
+      s.clipCapMesh.position
+        .copy(s.clipGroup.position)
+        .addScaledVector(s.clipThreePlane.normal, 0.0005);
+      s.clipCapMesh.quaternion.setFromUnitVectors(
+        new THREE.Vector3(0, 0, 1),
+        capNormal
+      );
+      s.clipCapMat.color
+        .copy(s.customTex ? new THREE.Color('#cfc6bd') : s.material.color)
+        .lerp(new THREE.Color('#d8cec4'), 0.14);
+      s.clipCapMat.needsUpdate = true;
     } else {
       s.material.clippingPlanes = [];
       s.wireMaterial.clippingPlanes = [];
       s.material.side = THREE.FrontSide;
     }
+    s.stencilBackMesh.visible = showCap;
+    s.stencilFrontMesh.visible = showCap;
+    s.clipCapMesh.visible = showCap;
     s.material.needsUpdate = true;
     s.requestRender();
   };
@@ -512,7 +593,12 @@ export const StudioViewport = forwardRef<
       );
       if (res) {
         pushUndoSnapshot(snap);
+        s.material.clippingPlanes = [];
+        s.wireMaterial.clippingPlanes = [];
+        s.material.side = THREE.FrontSide;
+        s.material.needsUpdate = true;
         applyMeshDataToScene(res.meshData, true);
+        spawnDetachedChunks(res.detached);
         propsRef.current.onNotify(
           `Sliced off ${res.removedTriangles.toLocaleString()} tris along ${axis.toUpperCase()} plane`
         );
@@ -772,7 +858,7 @@ export const StudioViewport = forwardRef<
     controls.update();
 
     // 3-point warm/cool studio lighting rig
-    const hemiLight = new THREE.HemisphereLight('#bfd3f2', '#2f2924', 0.85);
+    const hemiLight = new THREE.HemisphereLight('#c8daf5', '#4a4139', 0.96);
     scene.add(hemiLight);
 
     const keyLight = new THREE.DirectionalLight('#ffeedb', 2.1);
@@ -886,6 +972,65 @@ export const StudioViewport = forwardRef<
     wireOverlay.visible = propsRef.current.showWireframe;
     scene.add(wireOverlay);
 
+    const clipThreePlane = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0);
+
+    // 2-pass GPU stencil buffer solid cross-section cap so cutaway preview reads as solid dough
+    const stencilBackMat = new THREE.MeshBasicMaterial({
+      depthWrite: false,
+      depthTest: false,
+      colorWrite: false,
+      side: THREE.BackSide,
+      clippingPlanes: [clipThreePlane],
+      stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilFail: THREE.IncrementWrapStencilOp,
+      stencilZFail: THREE.IncrementWrapStencilOp,
+      stencilZPass: THREE.IncrementWrapStencilOp,
+    });
+    const stencilBackMesh = new THREE.Mesh(initialData.geometry, stencilBackMat);
+    stencilBackMesh.renderOrder = 1;
+    stencilBackMesh.visible = false;
+    stencilBackMesh.frustumCulled = false;
+
+    const stencilFrontMat = new THREE.MeshBasicMaterial({
+      depthWrite: false,
+      depthTest: false,
+      colorWrite: false,
+      side: THREE.FrontSide,
+      clippingPlanes: [clipThreePlane],
+      stencilWrite: true,
+      stencilFunc: THREE.AlwaysStencilFunc,
+      stencilFail: THREE.DecrementWrapStencilOp,
+      stencilZFail: THREE.DecrementWrapStencilOp,
+      stencilZPass: THREE.DecrementWrapStencilOp,
+    });
+    const stencilFrontMesh = new THREE.Mesh(initialData.geometry, stencilFrontMat);
+    stencilFrontMesh.renderOrder = 1;
+    stencilFrontMesh.visible = false;
+    stencilFrontMesh.frustumCulled = false;
+    sculptMesh.add(stencilBackMesh, stencilFrontMesh);
+
+    const clipCapMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(initialPreset.baseColor).lerp(new THREE.Color('#d8cec4'), 0.14),
+      roughness: 0.88,
+      metalness: 0.02,
+      side: THREE.FrontSide,
+      stencilWrite: true,
+      stencilRef: 0,
+      stencilFunc: THREE.NotEqualStencilFunc,
+      stencilFail: THREE.ReplaceStencilOp,
+      stencilZFail: THREE.ReplaceStencilOp,
+      stencilZPass: THREE.ReplaceStencilOp,
+    });
+    const clipCapMesh = new THREE.Mesh(new THREE.PlaneGeometry(10, 10), clipCapMat);
+    clipCapMesh.renderOrder = 2;
+    clipCapMesh.visible = false;
+    clipCapMesh.receiveShadow = !isSoftwareGl;
+    clipCapMesh.onAfterRender = (r) => {
+      r.clearStencil();
+    };
+    scene.add(clipCapMesh);
+
     // Clip plane 3D visualizer
     const clipGroup = new THREE.Group();
     clipGroup.visible = false;
@@ -900,10 +1045,12 @@ export const StudioViewport = forwardRef<
         depthWrite: false,
       })
     );
+    clipPlaneMesh.renderOrder = 3;
     const clipBorder = new THREE.LineSegments(
       new THREE.EdgesGeometry(clipGeo),
       new THREE.LineBasicMaterial({ color: 0xe06c4d, transparent: true, opacity: 0.85 })
     );
+    clipBorder.renderOrder = 3;
     clipGroup.add(clipPlaneMesh, clipBorder);
     scene.add(clipGroup);
 
@@ -1025,6 +1172,29 @@ export const StudioViewport = forwardRef<
           }
         }
 
+        if (state.detachedChunks.length > 0) {
+          for (let i = state.detachedChunks.length - 1; i >= 0; i--) {
+            const dc = state.detachedChunks[i];
+            dc.age += dt;
+            dc.vel.y -= 3.2 * dt;
+            dc.mesh.position.addScaledVector(dc.vel, dt);
+            dc.mesh.rotation.x += dc.rotVel.x * dt;
+            dc.mesh.rotation.y += dc.rotVel.y * dt;
+            dc.mesh.rotation.z += dc.rotVel.z * dt;
+            const t = dc.age / dc.maxAge;
+            dc.mat.opacity = Math.max(0, 1 - t * t);
+            if (dc.age >= dc.maxAge) {
+              scene.remove(dc.mesh);
+              dc.mesh.geometry.dispose();
+              dc.mat.dispose();
+              state.detachedChunks.splice(i, 1);
+            }
+          }
+          if (state.detachedChunks.length > 0) {
+            needsFollowup = true;
+          }
+        }
+
         const changed = controls.update();
         if (changed && !isSoftwareGl && controls.enableDamping) {
           needsFollowup = true;
@@ -1058,10 +1228,16 @@ export const StudioViewport = forwardRef<
       hemiLight,
       rimLight,
       floorGroup,
+      grid,
+      plinthRing,
       clipGroup,
       clipPlaneMesh,
       clipBorder,
-      clipThreePlane: new THREE.Plane(new THREE.Vector3(0, 1, 0), 0),
+      clipThreePlane,
+      stencilBackMesh,
+      stencilFrontMesh,
+      clipCapMesh,
+      clipCapMat,
       cursorGroup,
       cursorRings,
       bumpTex,
@@ -1083,6 +1259,14 @@ export const StudioViewport = forwardRef<
       grabCaches: null as GrabCache[] | null,
       grabStartPoint: new THREE.Vector3(),
       overlayStart: null as OverlayDrag | null,
+      detachedChunks: [] as {
+        mesh: THREE.Mesh;
+        vel: THREE.Vector3;
+        rotVel: THREE.Vector3;
+        age: number;
+        maxAge: number;
+        mat: THREE.MeshStandardMaterial;
+      }[],
     };
 
     stateRef.current = state;
@@ -1557,6 +1741,7 @@ export const StudioViewport = forwardRef<
           if (res) {
             pushUndoSnapshot(snap);
             applyMeshDataToScene(res.meshData, true);
+            spawnDetachedChunks(res.detached);
             propsRef.current.onNotify(
               `Sliced off ${res.removedTriangles.toLocaleString()} tris`
             );
@@ -1582,6 +1767,7 @@ export const StudioViewport = forwardRef<
           if (res) {
             pushUndoSnapshot(snap);
             applyMeshDataToScene(res.meshData, true);
+            spawnDetachedChunks(res.detached);
             propsRef.current.onNotify(
               `Spline-sliced off ${res.removedTriangles.toLocaleString()} tris`
             );
@@ -1600,6 +1786,7 @@ export const StudioViewport = forwardRef<
           if (res) {
             pushUndoSnapshot(snap);
             applyMeshDataToScene(res.meshData, true);
+            spawnDetachedChunks(res.detached);
             propsRef.current.onNotify(
               `Cut out ${res.removedTriangles.toLocaleString()} tris`
             );
@@ -1667,6 +1854,12 @@ export const StudioViewport = forwardRef<
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       renderer.domElement.removeEventListener('webglcontextrestored', onContextRestored);
 
+      for (const dc of state.detachedChunks) {
+        scene.remove(dc.mesh);
+        dc.mesh.geometry.dispose();
+        dc.mat.dispose();
+      }
+      state.detachedChunks.length = 0;
       state.meshData.geometry.dispose();
       material.dispose();
       wireMaterial.dispose();
@@ -1752,6 +1945,10 @@ export const StudioViewport = forwardRef<
 
     s.material.bumpScale = props.texture.bumpIntensity * 0.04;
     s.material.needsUpdate = true;
+    s.clipCapMat.color
+      .copy(s.customTex ? new THREE.Color('#cfc6bd') : s.material.color)
+      .lerp(new THREE.Color('#d8cec4'), 0.14);
+    s.clipCapMat.needsUpdate = true;
     s.requestRender();
   }, [
     props.texture.materialPreset,
@@ -1794,61 +1991,88 @@ export const StudioViewport = forwardRef<
     s.requestRender();
   }, [props.mask.visible]);
 
-  // Sync lighting preset
+  // Sync lighting preset & active theme backdrop/grid
   useEffect(() => {
     const s = stateRef.current;
     if (!s) return;
+    const themeDef = THEME_OPTIONS.find((t) => t.id === props.theme) || THEME_OPTIONS[0];
+    const baseBg = new THREE.Color(themeDef.sceneBg);
+    s.scene.background = baseBg;
+    (s.scene.fog as THREE.Fog).color.copy(baseBg);
+    s.renderer.setClearColor(baseBg, 1);
+
+    // Replace GridHelper so center/sub line colors reflect the active theme accurately
+    s.floorGroup.remove(s.grid);
+    s.grid.geometry.dispose();
+    const oldMats = Array.isArray(s.grid.material) ? s.grid.material : [s.grid.material];
+    oldMats.forEach((m) => m.dispose());
+    const nextGrid = new THREE.GridHelper(
+      12,
+      24,
+      new THREE.Color(themeDef.gridMain).getHex(),
+      new THREE.Color(themeDef.gridSub).getHex()
+    );
+    nextGrid.position.y = 0;
+    const nextGridMats = Array.isArray(nextGrid.material)
+      ? nextGrid.material
+      : [nextGrid.material];
+    nextGridMats.forEach((m) => {
+      m.transparent = true;
+      m.opacity = themeDef.isLight ? 0.65 : 0.55;
+      m.depthWrite = false;
+    });
+    s.floorGroup.add(nextGrid);
+    s.grid = nextGrid;
+
+    const ringMat = s.plinthRing.material as THREE.MeshBasicMaterial;
+    ringMat.color.set(themeDef.isLight ? '#0f172a' : '#ffffff');
+    ringMat.opacity = themeDef.isLight ? 0.14 : 0.12;
+
     switch (props.lighting) {
       case 'warm':
-        s.scene.background = new THREE.Color('#1c1917');
-        (s.scene.fog as THREE.Fog).color.set('#1c1917');
         s.keyLight.color.set('#ffd9b3');
-        s.keyLight.intensity = 2.4;
+        s.keyLight.intensity = themeDef.isLight ? 2.1 : 2.4;
+        s.keyLight.position.set(4.5, 6.2, 4.8);
         s.hemiLight.color.set('#f5e1c8');
-        s.hemiLight.groundColor.set('#382b23');
-        s.hemiLight.intensity = 0.72;
+        s.hemiLight.groundColor.set(themeDef.isLight ? '#cbd5e1' : '#382b23');
+        s.hemiLight.intensity = themeDef.isLight ? 1.05 : 0.72;
         s.rimLight.color.set('#ffba82');
         s.rimLight.intensity = 0.85;
         break;
       case 'cool':
-        s.scene.background = new THREE.Color('#141922');
-        (s.scene.fog as THREE.Fog).color.set('#141922');
         s.keyLight.color.set('#eaf2ff');
-        s.keyLight.intensity = 2.05;
+        s.keyLight.intensity = themeDef.isLight ? 1.9 : 2.05;
+        s.keyLight.position.set(4.5, 6.2, 4.8);
         s.hemiLight.color.set('#a8c7f0');
-        s.hemiLight.groundColor.set('#222833');
-        s.hemiLight.intensity = 0.92;
+        s.hemiLight.groundColor.set(themeDef.isLight ? '#cbd5e1' : '#222833');
+        s.hemiLight.intensity = themeDef.isLight ? 1.15 : 0.92;
         s.rimLight.color.set('#7fb2ff');
         s.rimLight.intensity = 1.1;
         break;
       case 'dramatic':
-        s.scene.background = new THREE.Color('#101114');
-        (s.scene.fog as THREE.Fog).color.set('#101114');
         s.keyLight.color.set('#fff0de');
         s.keyLight.intensity = 2.8;
         s.keyLight.position.set(5.2, 5.0, 2.5);
-        s.hemiLight.color.set('#7a8da6');
-        s.hemiLight.groundColor.set('#141416');
-        s.hemiLight.intensity = 0.38;
+        s.hemiLight.color.set(themeDef.isLight ? '#94a3b8' : '#7a8da6');
+        s.hemiLight.groundColor.set(themeDef.isLight ? '#94a3b8' : '#141416');
+        s.hemiLight.intensity = themeDef.isLight ? 0.6 : 0.38;
         s.rimLight.color.set('#b8d4ff');
         s.rimLight.intensity = 1.5;
         break;
       case 'studio':
       default:
-        s.scene.background = new THREE.Color('#191c22');
-        (s.scene.fog as THREE.Fog).color.set('#191c22');
         s.keyLight.color.set('#ffeedb');
-        s.keyLight.intensity = 2.1;
+        s.keyLight.intensity = themeDef.isLight ? 1.95 : 2.1;
         s.keyLight.position.set(4.5, 6.2, 4.8);
-        s.hemiLight.color.set('#bfd3f2');
-        s.hemiLight.groundColor.set('#2f2924');
-        s.hemiLight.intensity = 0.85;
+        s.hemiLight.color.set(themeDef.isLight ? '#e2e8f0' : '#c8daf5');
+        s.hemiLight.groundColor.set(themeDef.isLight ? '#cbd5e1' : '#4a4139');
+        s.hemiLight.intensity = themeDef.isLight ? 1.1 : 0.96;
         s.rimLight.color.set('#9bc0f0');
         s.rimLight.intensity = 0.95;
         break;
     }
     s.requestRender();
-  }, [props.lighting]);
+  }, [props.lighting, props.theme]);
 
   // Sync clip plane visualizer and WebGL cutaway preview
   useEffect(() => {
